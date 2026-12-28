@@ -1,0 +1,132 @@
+/* ---------- The app ---------- */
+const $=i=>document.getElementById(i),IMG={};let BIG=[];
+const view=$('view'),state={data:null,S:null,cam:null,T:0,play:false,busy:false};let painter,raf=0,prev=0;
+const SHAPES={'9:16':[9,16],'16:9':[16,9],'1:1':[1,1],'4:5':[4,5]};
+const opt=()=>({style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
+const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
+const size=s=>{const[a,b]=SHAPES[pick('shape')],k=s/Math.min(a,b);return[a*k,b*k].map(n=>Math.round(n/2)*2)};
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
+const localDay=(s,add=0)=>{if(!s)return 0;const[y,m,d]=s.split('-').map(Number);return+new Date(y,m-1,d+add)};
+const iso=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const clock=t=>`${t/60|0}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+
+function rebuild(restart=true){
+  const f=state.S?state.T/state.S.total:0;
+  const S=makeStory(state.data,{from:localDay($('from').value),to:localDay($('to').value,1),detail:+$('detail').value,dive:$('dive').checked&&$('streets').checked&&Tiles.ok,length:+$('length').value});
+  if(!S){say('There are not enough locations between those dates. Widen the range.',true);return false}
+  state.S=S;reframe();state.T=restart?0:f*S.total;
+  $('sum').textContent=`${S.stops.filter(s=>s.real).length} stops, ${S.legs.length} ${S.legs.length===1?'journey':'journeys'}, ${clock(S.total)} long`;const D=$('dive').checked&&$('streets').checked&&Tiles.ok&&!S.dive;$('dnote').textContent=D?'Too many stops for this length. Show fewer stops or choose a longer video.':'Flies down to the streets of every place you stopped.';
+  draw();return true;
+}
+function reframe(){
+  const small=Math.min(720,Math.round(Math.min(view.parentElement.clientWidth,900)*Math.min(devicePixelRatio||1,2))),[W,H]=size(Math.max(360,small));
+  if(!painter)painter=new Painter(view,W,H);else if(painter.W!==W||painter.H!==H){view.width=painter.W=W;view.height=painter.H=H}
+  view.parentElement.style.setProperty('--ar',W/H);state.cam=makeCamera(state.S,W,H,$('streets').checked&&Tiles.ok);
+}
+function draw(){
+  if(!state.S||state.busy)return;painter.frame(state.S,state.cam(state.T),state.T,opt());
+  $('seek').value=state.T/state.S.total*1000;$('time').textContent=`${clock(state.T)} / ${clock(state.S.total)}`;
+}
+function tick(n){
+  if(!state.play)return;const d=clamp((n-prev)/1000,0,.1);prev=n;state.T+=d;
+  if(state.T>=state.S.total){state.T=state.S.total-.001;draw();return play(false)}
+  draw();if(Tiles.ok&&$('streets').checked){const st=stateAt(state.S,state.T),q=state.S.stops[st.leg!=null?st.leg+1:st.stop+1];if(q&&state.next!==q){state.next=q;Tiles.want(state.cam(q.a+.4),opt())}for(const a of[1.6,.7])Tiles.want(state.cam(Math.min(state.T+a,state.S.total-.01)),opt())} // load just ahead of the camera
+  raf=requestAnimationFrame(tick);
+}
+function play(on){
+  if(on&&(!state.S||state.busy))return;if(on&&state.T>=state.S.total-.01)state.T=0;
+  state.play=on;cancelAnimationFrame(raf);$('play').textContent=on?'Pause':'Play';if(on){prev=performance.now();raf=requestAnimationFrame(tick)}
+}
+async function take(files){
+  if(!files.length||state.busy)return;play(false);say('Reading…');
+  try{
+    const d=await readFiles([...files],say);useData(d);
+    say(`Loaded ${d.pts.length.toLocaleString('en-US')} locations from ${[...d.kinds].join(', ')||'your file'}.${d.timed?'':' No dates were found, so the points play in file order.'}`);
+    $('sample').hidden=true;play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }catch(e){say(e.message||'That file could not be read.',true)}
+}
+function useData(d){
+  state.data=d;$('dates').hidden=!d.timed;$('from').value=$('to').value='';
+  if(d.timed){$('from').min=$('to').min=iso(d.pts[0].t);$('from').max=$('to').max=iso(d.pts.at(-1).t);$('from').value=$('from').min;$('to').value=$('to').max;}
+  $('detail').value=3;$('length').value='0';rebuild();
+}
+/* ---------- Video: every frame is rendered and encoded, so the file is smooth on any phone ---------- */
+const breathe=()=>new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=()=>r();c.port2.postMessage(0)});
+async function codecFor(w,h,fps,rate){
+  if(typeof VideoEncoder==='undefined')return null;
+  for(const[c,m]of[['avc1.640033','avc'],['avc1.64002a','avc'],['avc1.4d0033','avc'],['avc1.42e033','avc'],['avc1.42e02a','avc'],['vp09.00.51.08','vp9']])for(const hw of['no-preference','prefer-software']){
+    const k={codec:c,width:w,height:h,bitrate:rate,framerate:fps,hardwareAcceleration:hw,latencyMode:'quality'};if(m==='avc')k.avc={format:'avc'};
+    try{if((await VideoEncoder.isConfigSupported(k)).supported)return{k,m}}catch{}
+  }
+  return null;
+}
+let cancel=false,made=null;
+async function record(){
+  if(state.busy||!state.S)return;play(false);state.busy=true;cancel=false;$('result').hidden=true;$('work').hidden=false;$('make').disabled=true;document.querySelector('form').inert=true;$('play').disabled=$('seek').disabled=true;
+  if(made){URL.revokeObjectURL(made.url);made=null}
+  const fps=+$('fps').value,[W,H]=size(+$('quality').value),S=state.S,o=opt(),rate=Math.round(W*H*fps*(fps>30?.15:.2)),cv=document.createElement('canvas');let P,lock;
+  const bar=(f,t)=>{$('bar').value=f;$('prog').textContent=t};
+  try{
+    try{lock=await navigator.wakeLock?.request('screen')}catch{}
+    P=new Painter(cv,W,H);const cam=makeCamera(S,W,H,o.streets&&Tiles.ok),N=Math.floor(S.total*fps),px=view.getContext('2d'),c=await codecFor(W,H,fps,rate);let blob,ext='mp4';
+    const paint=async i=>{const T=i/fps,k=cam(T);if(o.streets&&Tiles.ok){await Tiles.ready(k,o)}P.frame(S,k,T,o)};
+    if(c){
+      const target=new Mp4Muxer.ArrayBufferTarget,mux=new Mp4Muxer.Muxer({target,video:{codec:c.m,width:W,height:H,frameRate:fps},fastStart:'in-memory'});let fail=null;
+      const enc=new VideoEncoder({output:(a,b)=>mux.addVideoChunk(a,b),error:e=>fail=e});enc.configure(c.k);const t0=performance.now();
+      for(let i=0;i<N;i++){
+        if(cancel||fail)break;await paint(i);
+        const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%(fps*2)===0});f.close();
+        while(enc.encodeQueueSize>5&&!fail)await new Promise(r=>setTimeout(r,2));
+        if(i%6===0){px.drawImage(cv,0,0,view.width,view.height);const left=(performance.now()-t0)/(i+1)*(N-i-1)/1000;bar((i+1)/N,`${Math.floor((i+1)/N*100)}%${i>20?`, about ${left>90?Math.round(left/60)+' min':Math.max(1,Math.round(left))+' s'} left`:''}`);await breathe()}
+      }
+      if(fail)throw fail;if(cancel){enc.close();return}
+      await enc.flush();enc.close();mux.finalize();blob=new Blob([target.buffer],{type:'video/mp4'});
+    }else{ // older browsers: record in real time
+      if(!cv.captureStream||typeof MediaRecorder==='undefined')throw Error('This browser cannot make videos. Open the page in an up-to-date Chrome, Edge or Safari.');
+      const type=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';ext=/mp4/.test(type)?'mp4':'webm';
+      await paint(0);const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:type,videoBitsPerSecond:rate}),parts=[];rec.ondataavailable=e=>parts.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start(500);const t0=performance.now();
+      for(;;){const T=(performance.now()-t0)/1000;if(cancel||T>=S.total)break;await paint(T*fps);px.drawImage(cv,0,0,view.width,view.height);bar(T/S.total,`${Math.floor(T/S.total*100)}%, recording live`);await new Promise(requestAnimationFrame)}
+      rec.stop();await done;if(cancel)return;blob=new Blob(parts,{type:type||'video/webm'});
+    }
+    const name=((o.title||'My travels').normalize('NFKD').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'My travels')+'.'+ext;
+    made={blob,name,url:URL.createObjectURL(blob)};$('film').src=made.url;$('save').href=made.url;$('save').download=name;$('meta').textContent=`${W} × ${H}, ${clock(S.total)}, ${(blob.size/1048576).toFixed(1)} MB`;
+    let can=false;try{can=navigator.canShare?.({files:[new File([blob],name,{type:blob.type})]})}catch{}$('share').hidden=!can;$('result').hidden=false;$('save').click();$('result').scrollIntoView({block:'nearest',behavior:'smooth'});
+  }catch(e){say('The video stopped: '+(e.message||e)+' Try 720p or a shorter length.',true);$('msg').scrollIntoView({block:'nearest'})}
+  finally{P?.free();try{lock?.release()}catch{}state.busy=false;$('work').hidden=true;$('make').disabled=$('play').disabled=$('seek').disabled=false;document.querySelector('form').inert=false;draw()}
+}
+/* ---------- Sample trip, in the same format Google Maps exports ---------- */
+function sampleTrip(){
+  const P=[['Delhi',28.61,77.21,0,1],['Agra',27.18,78.02,1.2,2],['Jaipur',26.91,75.79,3.2,5,'IN_PASSENGER_VEHICLE'],['Mumbai',19.08,72.88,5.2,7,'FLYING'],['Dubai',25.2,55.27,7.3,9,'FLYING'],['Istanbul',41.01,28.98,9.3,12,'FLYING'],['Athens',37.98,23.73,12.2,14,'FLYING'],['Santorini',36.42,25.43,14.4,17,'IN_FERRY'],['Rome',41.9,12.5,17.3,20,'FLYING'],['Florence',43.77,11.26,20.1,22,'IN_TRAIN'],['Milan',45.46,9.19,22.1,23,'IN_TRAIN'],['Zurich',47.38,8.54,23.2,25,'IN_TRAIN'],['Paris',48.86,2.35,25.2,29,'IN_TRAIN'],['London',51.51,-.13,29.2,32,'IN_TRAIN'],['New York',40.71,-74.01,32.4,37,'FLYING'],['Tokyo',35.68,139.69,38,43,'FLYING'],['Delhi',28.61,77.21,43.5,44.5,'FLYING']];
+  const t0=Date.UTC(2026,3,4,4),at=d=>new Date(t0+d*864e5).toISOString(),g=p=>`geo:${p[1]},${p[2]}`,o=[];
+  P.forEach((p,i)=>{const q=P[i-1];if(q)o.push({startTime:at(q[4]),endTime:at(p[3]),activity:{start:g(q),end:g(p),topCandidate:{type:p[5]||'IN_PASSENGER_VEHICLE'}}});o.push({startTime:at(p[3]),endTime:at(p[4]),visit:{topCandidate:{placeLocation:g(p),name:p[0]}}})});
+  return o;
+}
+function connect(){$('snote').textContent='Connecting to the street map…';$('retry').hidden=true;Tiles.ok=null;Tiles.probe()}
+Tiles.changed=()=>{const ok=Tiles.ok;$('snote').textContent=ok?'Connected. Shows the areas you visited using OpenFreeMap.':`Could not reach the street map (${Tiles.err}). Check that you are online, then try again.`;$('retry').hidden=ok;$('dive').disabled=!ok;if(ok&&state.S&&!state.busy)rebuild(false)};
+/* ---------- Start ---------- */
+const load=n=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=`images/${n}.jpg`});
+const grab=async(f,as)=>{const r=await fetch('data/'+f);if(!r.ok)throw Error(f+' is missing');return r[as]()};
+(async()=>{
+  const[cities,w110,w50]=await Promise.all([grab('cities.txt','text'),grab('countries-110m.json','json'),grab('countries-50m.json','json')]);
+  loadCities(cities.trim());BIG=CITIES.filter(c=>c.pop>=15e4).sort((a,b)=>b.pop-a.pop);
+  loadGeo(w110,w50);
+  [IMG.day,IMG.night,IMG.topo]=await Promise.all(['earth-day','earth-night','earth-relief'].map(load));
+  await Promise.race([Promise.all(['500 20px Archivo','600 20px Archivo','700 20px Archivo','800 20px Archivo'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
+  const o=newOut();parseJSON(sampleTrip(),o);useData(tidy(o));$('boot').remove();
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)play(true);
+connect();
+})().catch(e=>{$('boot').textContent=location.protocol==='file:'?'Open this through a web server. See README.md.':'The map could not load. Refresh the page to try again.';console.error(e)});
+$('file').onchange=e=>{take(e.target.files).then(()=>e.target.value='')};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('over');take(e.dataTransfer.files)});
+$('play').onclick=()=>play(!state.play);view.onclick=()=>play(!state.play);
+$('seek').oninput=e=>{play(false);if(state.S){state.T=e.target.value/1000*state.S.total;if(state.T>=state.S.total)state.T-=.001;draw()}};
+for(const i of['from','to','detail','length'])$(i).onchange=()=>{if(rebuild()){say('');play(true)}};
+$('streets').onchange=$('dive').onchange=()=>{if(state.S)rebuild(false);if(!Tiles.ok)connect()};addEventListener('online',()=>connect());$('retry').onclick=()=>connect();
+Tiles.redraw=0;setInterval(()=>{if(!state.play&&!state.busy&&state.S&&Tiles.act){draw()}},300);
+for(const e of document.querySelectorAll('[name=shape]'))e.onchange=()=>{if(state.S){reframe();draw()}};
+for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;$('title').oninput=draw;
+document.querySelector('form').onsubmit=e=>e.preventDefault();
+$('make').onclick=record;$('stop').onclick=()=>cancel=true;
+$('share').onclick=async()=>{try{await navigator.share({files:[new File([made.blob],made.name,{type:made.blob.type})]})}catch{}};
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(state.S&&!state.busy){reframe();draw()}},200)});

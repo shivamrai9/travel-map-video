@@ -1,0 +1,53 @@
+# Travel map video maker
+
+Turns a location history export into an animated 3D map film and saves it as an MP4. Everything runs in the browser. There is no server, no build step and no API key.
+
+## Run it on your computer
+
+The page loads its map data from separate files, so it needs a small web server. Opening `index.html` by double-clicking will not work.
+
+```bash
+python3 -m http.server 8000
+```
+
+On Windows, use `py -m http.server 8000`. Then open http://localhost:8000.
+
+## Publish it with GitHub Pages
+
+1. Put these files in a repository, with `index.html` at the top level.
+2. Open **Settings**, then **Pages**.
+3. Under **Source**, choose **Deploy from a branch**.
+4. Choose the **main** branch and the **/ (root)** folder, then **Save**.
+
+The site appears at `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/`. Every later push to `main` updates it.
+
+## Files it reads
+
+Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP, GPX, KML, GeoJSON and CSV.
+
+## Where to change things
+
+| To change | Edit |
+| --- | --- |
+| Page text and controls | `index.html` |
+| Page colours and layout | `css/style.css` |
+| Supported file formats | `js/parse.js` |
+| Which stops are shown, timing, camera moves | `js/story.js` |
+| Globe, route, vehicles, text in the video | `js/render.js` |
+| Street map colours and roads | `js/streets.js` |
+| Street map service | `js/tiles.js` |
+| Buttons, preview, video export, sample trip | `js/app.js` |
+
+`js/streets-worker.js` runs `streets.js` in the background. `data`, `images` and `vendor` hold map data, Earth images and libraries.
+
+## Privacy
+
+Location files are read on the visitor's device and are not uploaded. With street maps on, OpenFreeMap and NASA receive requests for the map areas shown. The page font comes from Google Fonts. Do not commit your own location export: `.gitignore` blocks the common file names.
+
+## Credits
+
+- Street maps: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Keep this credit on the page and in videos.
+- Borders and coastlines: Natural Earth. Cities: GeoNames, CC BY 4.0. Earth images: NASA, from the three-globe package.
+- Libraries: topojson-client, mp4-muxer, vector-tile, pbf. Licences are in `vendor/licenses`.
+
+Borders show Natural Earth's view and may differ from a country's official map.

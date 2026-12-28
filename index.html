@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Travel map video maker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<main>
+<section class="stage" aria-label="Preview"><div class="fit"><canvas id="view" width="405" height="720" role="img" aria-label="Animated map of the journey"></canvas><span id="sample">Sample trip</span><span id="boot">Loading the globe…</span></div>
+<div class="bar"><button id="play" type="button">Play</button><input id="seek" type="range" min="0" max="1000" value="0" step="any" aria-label="Position in the animation"><span id="time">0:00 / 0:00</span></div></section>
+<aside>
+<header><h1>Turn your travel history into a film</h1><p>Add your location export, choose a look, then download the video.</p></header>
+<div class="box"><label class="btn main" for="file">Choose your file<input class="vh" id="file" type="file" multiple accept=".json,.geojson,.gpx,.kml,.csv,.zip,application/json,application/zip,text/csv,application/gpx+xml"></label>
+<p id="msg" role="status"></p><p class="soft">Google Timeline JSON or Takeout ZIP, Apple Health ZIP, GPX, KML, GeoJSON or CSV. Your file stays on this device.</p></div>
+<form>
+<label><b>Title</b><input type="text" id="title" value="My travels" maxlength="60" autocomplete="off"></label>
+<div id="dates" class="two"><label><b>From</b><input type="date" id="from"></label><label><b>To</b><input type="date" id="to"></label></div>
+<fieldset><legend>Map</legend><div class="seg"><label><input type="radio" name="style" value="satellite" checked><span>Satellite</span></label><label><input type="radio" name="style" value="night"><span>Night</span></label><label><input type="radio" name="style" value="atlas"><span>Atlas</span></label></div></fieldset>
+<fieldset><legend>Route colour</legend><div class="seg col">
+<label style="--k:#ff4b2e"><input type="radio" name="color" value="#ff4b2e" checked aria-label="Red"><span></span></label><label style="--k:#ffc21a"><input type="radio" name="color" value="#ffc21a" aria-label="Yellow"><span></span></label><label style="--k:#17b978"><input type="radio" name="color" value="#17b978" aria-label="Green"><span></span></label><label style="--k:#1e90ff"><input type="radio" name="color" value="#1e90ff" aria-label="Blue"><span></span></label><label style="--k:#f0308f"><input type="radio" name="color" value="#f0308f" aria-label="Pink"><span></span></label></div></fieldset>
+<fieldset><legend>Shape</legend><div class="seg"><label><input type="radio" name="shape" value="9:16" checked><span>9:16</span></label><label><input type="radio" name="shape" value="4:5"><span>4:5</span></label><label><input type="radio" name="shape" value="1:1"><span>1:1</span></label><label><input type="radio" name="shape" value="16:9"><span>16:9</span></label></div></fieldset>
+<label><b>Stops shown</b><input type="range" id="detail" min="1" max="5" value="3"><span class="row soft"><span>Main places</span><span>Every stop</span></span><span id="sum" class="soft"></span></label>
+<label><b>Length</b><select id="length"><option value="0">Automatic</option><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="90">1 minute 30</option><option value="120">2 minutes</option></select></label>
+<div><label class="chk"><input type="checkbox" id="streets" checked>Street map in close-ups<small id="snote">Checking the connection…</small></label><button id="retry" type="button" hidden>Try the street map again</button><label class="chk"><input type="checkbox" id="dive" checked>Zoom into each stop<small id="dnote">Flies down to the streets of every place you stopped.</small></label><label class="chk"><input type="checkbox" id="labels" checked>City names</label><label class="chk"><input type="checkbox" id="borders" checked>Country borders</label><label class="chk"><input type="checkbox" id="miles">Distances in miles</label></div>
+<div class="two"><label><b>Quality</b><select id="quality"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option></select></label><label><b>Motion</b><select id="fps"><option value="30">30 fps</option><option value="60">60 fps</option></select></label></div>
+</form>
+<div class="box"><button class="main" id="make" type="button">Create video</button>
+<div id="work" class="box" hidden><progress id="bar" max="1" value="0"></progress><div class="row"><span id="prog" role="status">Starting…</span><button id="stop" type="button">Cancel</button></div><p class="soft">Keep this page open until it finishes.</p></div>
+<div id="result" class="box" hidden><video id="film" controls playsinline loop></video><p class="soft" id="meta"></p><a class="btn main" id="save">Download video</a><button id="share" type="button">Share or save to photos</button></div></div>
+<details><summary>Where to get your file</summary><ul>
+<li><b>Android:</b> phone Settings, Location, Location services, Timeline, Export Timeline data.</li>
+<li><b>iPhone with Google Maps:</b> in Google Maps, tap your picture, Settings, Location and privacy, Export Timeline data.</li>
+<li><b>Older Google history:</b> a Takeout ZIP works as it is.</li>
+<li><b>Apple:</b> Apple Maps has no travel history export. In the Health app, tap your picture, Export All Health Data. The ZIP holds the routes of your outdoor workouts.</li>
+<li><b>Other apps:</b> export GPX, KML, GeoJSON, or a CSV with latitude and longitude columns.</li></ul></details>
+<p class="soft">Street maps: <a href="https://openfreemap.org">OpenFreeMap</a>, <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Map data: Natural Earth, GeoNames. Earth images: NASA.</p>
+</aside></main>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="vendor/mp4-muxer.js"></script>
+<script src="vendor/mvt.js"></script>
+<script src="js/streets.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/story.js"></script>
+<script src="js/tiles.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body></html>

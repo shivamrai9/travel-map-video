@@ -1,0 +1,10 @@
+# Your own location exports: never publish these
+Timeline*.json
+location-history*.json
+Records.json
+takeout*.zip
+export*.zip
+*.gpx
+*.kml
+
+.DS_Store
