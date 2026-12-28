@@ -16,7 +16,7 @@ const size=s=>{const[a,b]=SHAPES[pick('shape')],k=s/Math.min(a,b);return[a*k,b*k
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
 const localDay=(s,add=0)=>{if(!s)return 0;const[y,m,d]=s.split('-').map(Number);return+new Date(y,m-1,d+add)};
 const iso=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-const clock=t=>`${t/60|0}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+const clock=s=>{const t=Math.round(s*10)/10;return`${t/60|0}:${String(Math.floor(t%60)).padStart(2,"0")}`};
 
 function rebuild(restart=true){
   const f=state.S?state.T/state.S.total:0;
