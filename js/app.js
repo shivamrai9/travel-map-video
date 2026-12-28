@@ -2,11 +2,11 @@
 const $=i=>document.getElementById(i),IMG={};let BIG=[];
 const view=$('view'),state={data:null,S:null,cam:null,T:0,play:false,busy:false};let painter,raf=0,prev=0;
 const SHAPES={'9:16':[9,16],'16:9':[16,9],'1:1':[1,1],'4:5':[4,5]};
-/* Car and plane pickers, built from VEHICLES in render.js. The last choice is remembered on this device. */
+/* Car and plane pickers, built from VEHICLES in vehicles3d.js, each with a picture of its 3D model. The last choice is remembered on this device. */
 const keep={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 for(const[mode,box]of[['car','cars'],['plane','planes']]){
-  const saved=keep.get('vehicle-'+mode),all=VEHICLES[mode],first=saved in all?saved:Object.keys(all)[0];
-  $(box).innerHTML=Object.entries(all).map(([k,v])=>`<label><input type="radio" name="${mode}" value="${k}"${k===first?' checked':''}><span><svg viewBox="${mode==='car'?'-32 -32 64 64':'-40 -40 80 80'}" aria-hidden="true"><path d="${v.body}" fill="${v.fill||'#fff'}" stroke="#0a1420" stroke-width="4" stroke-linejoin="round"/>${v.detail?`<path d="${v.detail}" fill="#12202b"/>`:''}</svg>${v.name}</span></label>`).join('');
+  const saved=keep.get('vehicle-'+mode),all=VEHICLES[mode],first=saved in all?saved:Object.keys(all)[0],r3=V3D.get();
+  $(box).innerHTML=Object.entries(all).map(([k,v])=>`<label title="${v.hint}"><input type="radio" name="${mode}" value="${k}"${k===first?' checked':''}><span>${r3?`<img src="${r3.thumb(mode,k,144)}" alt="">`:''}${v.name}<small>${v.hint}</small></span></label>`).join('');
 }
 const opt=()=>({car:pick('car'),plane:pick('plane'),style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;

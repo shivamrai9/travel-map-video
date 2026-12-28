@@ -188,13 +188,19 @@ class Painter{
   vehicle(l,s,cam,o,u){
     const{x}=this,e=.012,q=along(l,Math.min(1,s.p+e)),b=along(l,Math.max(0,s.p-e)),h=k=>l.lift*Math.sin(Math.PI*clamp(k,0,1)),A=cam.P(q.v,h(s.p+e)),B=cam.P(b.v,h(s.p-e)),p=cam.P(s.v,s.h);if(!p.vis)return;
     let t=Math.atan2(A.y-B.y,A.x-B.x)+Math.PI/2,k=u*(l.mode==='plane'?1.25+.5*Math.sin(Math.PI*s.p):1.05)*smooth(0,.06,s.p)*smooth(0,.06,1-s.p);if(k<.02*u)return;
-    const v=VEHICLES[l.mode]?.[o[l.mode]],key=l.mode+':'+(v?o[l.mode]:''),ic=this.ic??={};if(v)k*=v.size||1; // the chosen car or plane style
-    if(!ic[key]){const d=v?v.detail:ICON[l.mode+'2'];ic[key]={P:new Path2D(v?v.body:ICON[l.mode]),D:d&&new Path2D(d),fill:v?.fill||'#fff'}}const{P,D,fill}=ic[key];
+    const g0=cam.P(s.v),r3=VEHICLES[l.mode]?.[o[l.mode]]&&V3D.get();
+    if(r3){ // the chosen 3D car or plane, turned to its heading on the ground and tilted with the camera
+      const ct=Math.max(.2,Math.cos(cam.tilt)),yaw=Math.atan2(-(A.x-B.x),-(A.y-B.y)/ct),pitch=Math.min(1.05,cam.tilt+.32),air=l.mode==='plane';
+      let im=r3.draw(l.mode,o[l.mode],yaw,pitch,k*(air?.8:1),true);x.globalAlpha=air?.28:.38;x.drawImage(im.c,(air?g0.x:p.x+3*k)-im.w/2,(air?g0.y:p.y+4*k)-im.w/2);x.globalAlpha=1;
+      const gl=x.createRadialGradient(p.x,p.y,0,p.x,p.y,60*k);gl.addColorStop(0,'rgba(255,255,255,.3)');gl.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gl;x.beginPath();x.arc(p.x,p.y,60*k,0,7);x.fill();
+      im=r3.draw(l.mode,o[l.mode],yaw,pitch,k,false);x.drawImage(im.c,p.x-im.w/2,p.y-im.w/2);return;
+    }
+    const P=this.ic?.[l.mode]||((this.ic??={})[l.mode]=new Path2D(ICON[l.mode])),D=ICON[l.mode+'2'],fill='#fff';
     if(l.mode==='plane'){const g=cam.P(s.v);x.save();x.translate(g.x,g.y);x.rotate(t);x.scale(k*.8,k*.8);x.fillStyle='rgba(0,0,0,.35)';x.fill(P);x.restore()}
     const g=x.createRadialGradient(p.x,p.y,0,p.x,p.y,70*k);g.addColorStop(0,'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(p.x,p.y,70*k,0,7);x.fill();
     x.save();x.translate(p.x,p.y);
     if(l.mode==='walk'){x.scale(k,k);x.fillStyle='#fff';x.beginPath();x.arc(0,0,21,0,7);x.fill();x.strokeStyle=o.color;x.lineWidth=5;x.stroke();x.fillStyle='#12202b';x.fill(P)}
-    else{x.rotate(t);x.scale(k,k);x.lineWidth=5;x.strokeStyle='rgba(10,20,32,.85)';x.stroke(P);x.fillStyle=fill;x.fill(P);if(D){x.fillStyle='#12202b';x.fill(D)}}
+    else{x.rotate(t);x.scale(k,k);x.lineWidth=5;x.strokeStyle='rgba(10,20,32,.85)';x.stroke(P);x.fillStyle=fill;x.fill(P);if(D){x.fillStyle='#12202b';x.fill(new Path2D(D))}}
     x.restore();
   }
   hud(S,s,cam,T,o,st,u,out){
@@ -242,24 +248,4 @@ const ICON={
   train:'M-10 -24C-10 -34 10 -34 10 -24L10 32L-10 32Z',train2:'M-7 -23C-5 -28 5 -28 7 -23L6 -18L-6 -18ZM-6 -10L6 -10L6 4L-6 4ZM-6 10L6 10L6 25L-6 25Z',
   boat:'M0 -34C10 -22 13 -8 12 10L10 28L-10 28L-12 10C-13 -8 -10 -22 0 -34Z',boat2:'M-6 -8L6 -8L6 14L-6 14Z',
   walk:'M2 -14A3.6 3.6 0 1 1 1.9 -14ZM-3 -4L4 -4L5 3L9 6L7 8L2 5L3 9L7 16L4 17L-1 10L-5 17L-8 16L-3 8L-3 2L-6 5L-8 3Z'
-};
-/* Vehicle styles to choose from. Drawn from above, nose pointing up (negative y). body is filled with fill
-   and outlined; detail (windows, engines, stripes) is painted dark on top. Add a style by adding an entry. */
-const VEHICLES={
-  car:{
-    sedan:{name:'Sedan',body:ICON.car,detail:ICON.car2},
-    suv:{name:'SUV',body:'M-13 -24C-13 -28 -9 -29 0 -29C9 -29 13 -28 13 -24L13 25C13 28 10 29 0 29C-10 29 -13 28 -13 25Z',detail:'M-10 -16L10 -16L9 -8L-9 -8ZM-10 -4L-8.5 -4L-8.5 17L-10 17ZM8.5 -4L10 -4L10 17L8.5 17ZM-9 20L9 20L10 25L-10 25Z'},
-    sports:{name:'Sports',body:'M0 -30C6 -30 11 -26 12 -18L13 14C13 24 10 28 0 28C-10 28 -13 24 -13 14L-12 -18C-11 -26 -6 -30 0 -30Z',detail:'M-8 -8C-4 -11 4 -11 8 -8L7 6C3 8 -3 8 -7 6ZM-3 -29L-1 -29L-1 -11L-3 -11ZM1 -29L3 -29L3 -11L1 -11ZM-13 22L13 22L13 25.5L-13 25.5Z',fill:'#ff3b30'},
-    taxi:{name:'Taxi',body:ICON.car,detail:ICON.car2+'M-5 0L5 0L5 6L-5 6Z',fill:'#ffc21a'},
-    van:{name:'Camper',body:'M-12 -27C-12 -29 -9 -30 0 -30C9 -30 12 -29 12 -27L12 29L-12 29Z',detail:'M-10 -25L10 -25L10 -19L-10 -19ZM-4 -2L4 -2L4 7L-4 7ZM-12 12L12 12L12 14L-12 14Z',fill:'#e8f4f0'},
-    jeep:{name:'Jeep',body:'M-12 -26L12 -26L13 -18L13 26L-13 26L-13 -18Z',detail:'M-11 -15L11 -15L11 -11L-11 -11ZM-9 -6L-7 -6L-7 20L-9 20ZM7 -6L9 -6L9 20L7 20ZM-5 27L5 27L5 31L-5 31Z',fill:'#7a8f4e'}
-  },
-  plane:{
-    airliner:{name:'Airliner',body:ICON.plane,detail:'M-3 -28L3 -28L2.5 -25L-2.5 -25Z'},
-    jumbo:{name:'Jumbo',body:'M0 -38C5 -38 6.5 -30 6.5 -22L6.5 -10L38 10L38 17L6.5 8L5 24L14 31L14 35L0 32L-14 35L-14 31L-5 24L-6.5 8L-38 17L-38 10L-6.5 -10L-6.5 -22C-6.5 -30 -5 -38 0 -38Z',detail:'M-3 -33L3 -33L2.5 -30L-2.5 -30ZM13 -5L17 -5L17 3L13 3ZM24 2L28 2L28 10L24 10ZM-17 -5L-13 -5L-13 3L-17 3ZM-28 2L-24 2L-24 10L-28 10Z',size:1.1},
-    privatejet:{name:'Private jet',body:'M0 -32C3 -32 4 -26 4 -18L4 -2L22 10L22 13L4 8L3 20L10 26L10 29L0 27L-10 29L-10 26L-3 20L-4 8L-22 13L-22 10L-4 -2L-4 -18C-4 -26 -3 -32 0 -32Z',detail:'M-2 -27L2 -27L1.6 -24L-1.6 -24ZM4 11L8.5 11L8.5 20L4 20ZM-8.5 11L-4 11L-4 20L-8.5 20Z',size:.9},
-    prop:{name:'Propeller',body:'M0 -26C3 -26 4 -22 4 -16L4 -12L30 -10L30 -3L4 -2L3 18L12 20L12 25L0 24L-12 25L-12 20L-3 18L-4 -2L-30 -3L-30 -10L-4 -12L-4 -16C-4 -22 -3 -26 0 -26Z',detail:'M-12 -30L12 -30L12 -27.5L-12 -27.5ZM-1.5 -31L1.5 -31L1.5 -26L-1.5 -26ZM-2.5 -14L2.5 -14L2.5 -7L-2.5 -7Z',fill:'#ffd84d'},
-    fighter:{name:'Fighter',body:'M0 -36L4 -20L5 -6L24 14L24 20L5 16L6 24L12 30L12 33L0 31L-12 33L-12 30L-6 24L-5 16L-24 20L-24 14L-5 -6L-4 -20Z',detail:'M-2 -22C-1.5 -26 1.5 -26 2 -22L2 -12L-2 -12Z',fill:'#b8c4cc'},
-    paper:{name:'Paper',body:'M0 -34L18 26L0 18L-18 26Z',detail:'M-0.8 -30L0.8 -30L0.8 18L-0.8 18Z'}
-  }
 };
