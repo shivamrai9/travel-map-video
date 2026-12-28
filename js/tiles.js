@@ -1,9 +1,11 @@
 /* Online street maps (OpenFreeMap, no key needed) and finer NASA imagery */
+// Version from this script's URL (?v=…), passed on to the worker so a new release never mixes with cached old files
+const RELEASE=(document.currentScript?.src.match(/\?v=[^&#]*/)||[''])[0];
 const Tiles={
   m:new Map,ok:null,err:'',used:0,act:0,q:[],seq:0,jobs:new Map,workers:null,S:768,
   start(){
     if(this.workers)return;this.workers=[];
-    try{for(let i=0;i<Math.min(4,Math.max(2,(navigator.hardwareConcurrency||4)>>1));i++){const w=new Worker('js/streets-worker.js');w.onmessage=e=>this.jobs.get(e.data.id)?.(e.data);w.onerror=()=>{this.workers=[];for(const[,f]of this.jobs)f({retry:1})};this.workers.push(w)}
+    try{for(let i=0;i<Math.min(4,Math.max(2,(navigator.hardwareConcurrency||4)>>1));i++){const w=new Worker('js/streets-worker.js'+RELEASE);w.onmessage=e=>this.jobs.get(e.data.id)?.(e.data);w.onerror=()=>{this.workers=[];for(const[,f]of this.jobs)f({retry:1})};this.workers.push(w)}
       if(typeof OffscreenCanvas==='undefined')this.workers=[]}catch{this.workers=[]}
   },
   async load(t){

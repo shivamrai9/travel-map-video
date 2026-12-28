@@ -21,6 +21,8 @@ On Windows, use `py -m http.server 8000`. Then open http://localhost:8000.
 
 The site appears at `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/`. Every later push to `main` updates it.
 
+When you change a file in `js`, `css` or `vendor`, change the `?v=` number on every script and stylesheet in `index.html` (they all use the same one). Browsers keep old files for up to 10 minutes, and the new number makes them load the matching versions at once.
+
 ## Files it reads
 
 Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP, GPX, KML, GeoJSON and CSV.
