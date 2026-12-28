@@ -188,12 +188,12 @@ class Painter{
   vehicle(l,s,cam,o,u){
     const{x}=this,e=.012,q=along(l,Math.min(1,s.p+e)),b=along(l,Math.max(0,s.p-e)),h=k=>l.lift*Math.sin(Math.PI*clamp(k,0,1)),A=cam.P(q.v,h(s.p+e)),B=cam.P(b.v,h(s.p-e)),p=cam.P(s.v,s.h);if(!p.vis)return;
     let t=Math.atan2(A.y-B.y,A.x-B.x)+Math.PI/2,k=u*(l.mode==='plane'?1.25+.5*Math.sin(Math.PI*s.p):1.05)*smooth(0,.06,s.p)*smooth(0,.06,1-s.p);if(k<.02*u)return;
-    const g0=cam.P(s.v),r3=VEHICLES[l.mode]?.[o[l.mode]]&&V3D.get();
-    if(r3){ // the chosen 3D car or plane, turned to its heading on the ground and tilted with the camera
+    const g0=cam.P(s.v),m3=MODELS[l.mode]?.[o[l.mode]]&&M3.init()&&M3.get(l.mode,o[l.mode]);
+    if(m3){ // the chosen 3D model, turned to its heading on the ground and tilted with the camera
       const ct=Math.max(.2,Math.cos(cam.tilt)),yaw=Math.atan2(-(A.x-B.x),-(A.y-B.y)/ct),pitch=Math.min(1.05,cam.tilt+.32),air=l.mode==='plane';
-      let im=r3.draw(l.mode,o[l.mode],yaw,pitch,k*(air?.8:1),true);x.globalAlpha=air?.28:.38;x.drawImage(im.c,(air?g0.x:p.x+3*k)-im.w/2,(air?g0.y:p.y+4*k)-im.w/2);x.globalAlpha=1;
-      const gl=x.createRadialGradient(p.x,p.y,0,p.x,p.y,60*k);gl.addColorStop(0,'rgba(255,255,255,.3)');gl.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gl;x.beginPath();x.arc(p.x,p.y,60*k,0,7);x.fill();
-      im=r3.draw(l.mode,o[l.mode],yaw,pitch,k,false);x.drawImage(im.c,p.x-im.w/2,p.y-im.w/2);return;
+      const sx=air?g0.x:p.x+3*k,sy=air?g0.y:p.y+4*k,f=air?.8:1,rx=m3.foot[0]*k*f*.55,ry=m3.foot[1]*k*f*.55*Math.cos(cam.tilt); // soft shadow on the ground
+      x.save();x.translate(sx,sy);x.rotate(t);x.scale(1,ry/Math.max(rx,1e-3));const sg=x.createRadialGradient(0,0,0,0,0,rx);sg.addColorStop(0,`rgba(0,0,0,${air?.3:.45})`);sg.addColorStop(.6,`rgba(0,0,0,${air?.18:.28})`);sg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=sg;x.beginPath();x.arc(0,0,rx,0,7);x.fill();x.restore();
+      const im=M3.draw(m3,yaw,pitch,k);x.drawImage(im.c,p.x-im.w/2,p.y-im.w/2);return;
     }
     const P=this.ic?.[l.mode]||((this.ic??={})[l.mode]=new Path2D(ICON[l.mode])),D=ICON[l.mode+'2'],fill='#fff';
     if(l.mode==='plane'){const g=cam.P(s.v);x.save();x.translate(g.x,g.y);x.rotate(t);x.scale(k*.8,k*.8);x.fillStyle='rgba(0,0,0,.35)';x.fill(P);x.restore()}

@@ -2,12 +2,14 @@
 const $=i=>document.getElementById(i),IMG={};let BIG=[];
 const view=$('view'),state={data:null,S:null,cam:null,T:0,play:false,busy:false};let painter,raf=0,prev=0;
 const SHAPES={'9:16':[9,16],'16:9':[16,9],'1:1':[1,1],'4:5':[4,5]};
-/* Car and plane pickers, built from VEHICLES in vehicles3d.js, each with a picture of its 3D model. The last choice is remembered on this device. */
+/* Car and plane pickers, built from MODELS in models3d.js, with a picture of each model. The last choice is remembered on this device. */
 const keep={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 for(const[mode,box]of[['car','cars'],['plane','planes']]){
-  const saved=keep.get('vehicle-'+mode),all=VEHICLES[mode],first=saved in all?saved:Object.keys(all)[0],r3=V3D.get();
-  $(box).innerHTML=Object.entries(all).map(([k,v])=>`<label title="${v.hint}"><input type="radio" name="${mode}" value="${k}"${k===first?' checked':''}><span>${r3?`<img src="${r3.thumb(mode,k,144)}" alt="">`:''}${v.name}<small>${v.hint}</small></span></label>`).join('');
+  const saved=keep.get('vehicle-'+mode),all=MODELS[mode],first=saved in all?saved:Object.keys(all)[0];
+  $(box).innerHTML=Object.entries(all).map(([k,v])=>`<label title="${v.hint}"><input type="radio" name="${mode}" value="${k}"${k===first?' checked':''}><span><img src="models/thumbs/${v.file}.png" alt="" onerror="this.remove()">${v.name}<small>${v.hint}</small></span></label>`).join('');
+  M3.load(mode,first);
 }
+$('credits').textContent=Object.values(MODELS).flatMap(Object.values).map(v=>`${v.name} (${v.hint}) by ${v.by}, ${v.lic}`).join('. ')+'. Models from Poly Pizza (poly.pizza) and the Khronos glTF Sample Assets. Drawn with three.js.';
 const opt=()=>({car:pick('car'),plane:pick('plane'),style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
 const size=s=>{const[a,b]=SHAPES[pick('shape')],k=s/Math.min(a,b);return[a*k,b*k].map(n=>Math.round(n/2)*2)};
@@ -74,6 +76,7 @@ async function record(){
   const bar=(f,t)=>{$('bar').value=f;$('prog').textContent=t};
   try{
     try{lock=await navigator.wakeLock?.request('screen')}catch{}
+    bar(0,'Loading the car and plane…');await M3.ready(o); // every frame needs the chosen models
     P=new Painter(cv,W,H);const cam=makeCamera(S,W,H,o.streets&&Tiles.ok),N=Math.floor(S.total*fps),px=view.getContext('2d'),c=await codecFor(W,H,fps,rate);let blob,ext='mp4';
     const paint=async i=>{const T=i/fps,k=cam(T);if(o.streets&&Tiles.ok){await Tiles.ready(k,o)}P.frame(S,k,T,o)};
     if(c){
@@ -132,7 +135,7 @@ $('streets').onchange=$('dive').onchange=()=>{if(state.S)rebuild(false);if(!Tile
 Tiles.redraw=0;setInterval(()=>{if(!state.play&&!state.busy&&state.S&&Tiles.act){draw()}},300);
 for(const e of document.querySelectorAll('[name=shape]'))e.onchange=()=>{if(state.S){reframe();draw()}};
 for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;
-for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw()};$('title').oninput=draw;
+for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw();M3.load(e.name,e.value).then(()=>{if(!state.play)draw()})};$('title').oninput=draw;
 document.querySelector('form').onsubmit=e=>e.preventDefault();
 $('make').onclick=record;$('stop').onclick=()=>cancel=true;
 $('share').onclick=async()=>{try{await navigator.share({files:[new File([made.blob],made.name,{type:made.blob.type})]})}catch{}};

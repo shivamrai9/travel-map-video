@@ -34,7 +34,7 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Supported file formats | `js/parse.js` |
 | Which stops are shown, timing, camera moves | `js/story.js` |
 | Globe, route, vehicles, text in the video | `js/render.js` |
-| 3D car and plane styles to choose from | `js/vehicles3d.js` |
+| Car and plane models to choose from | `js/models3d.js` (files in `models/`) |
 | Street map colours and roads | `js/streets.js` |
 | Street map service | `js/tiles.js` |
 | Buttons, preview, video export, sample trip | `js/app.js` |
@@ -49,6 +49,7 @@ Location files are read on the visitor's device and are not uploaded. With stree
 
 - Street maps: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Keep this credit on the page and in videos.
 - Borders and coastlines: Natural Earth. Cities: GeoNames, CC BY 4.0. Earth images: NASA, from the three-globe package.
-- Libraries: topojson-client, mp4-muxer, vector-tile, pbf. Licences are in `vendor/licenses`.
+- 3D models: from [Poly Pizza](https://poly.pizza) (CC BY 3.0 and CC0; each author is listed in `js/models3d.js` and on the page) and the concept car from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) by Eric Chadwick, Darmstadt Graphics Group (CC BY 4.0).
+- Libraries: topojson-client, mp4-muxer, vector-tile, pbf, three.js. Licences are in `vendor/licenses`.
 
 Borders show Natural Earth's view and may differ from a country's official map.
