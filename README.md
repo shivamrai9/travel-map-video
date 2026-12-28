@@ -34,6 +34,7 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Supported file formats | `js/parse.js` |
 | Which stops are shown, timing, camera moves | `js/story.js` |
 | Globe, route, vehicles, text in the video | `js/render.js` |
+| Car and plane styles to choose from | `VEHICLES` at the end of `js/render.js` |
 | Street map colours and roads | `js/streets.js` |
 | Street map service | `js/tiles.js` |
 | Buttons, preview, video export, sample trip | `js/app.js` |

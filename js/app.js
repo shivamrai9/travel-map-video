@@ -2,7 +2,13 @@
 const $=i=>document.getElementById(i),IMG={};let BIG=[];
 const view=$('view'),state={data:null,S:null,cam:null,T:0,play:false,busy:false};let painter,raf=0,prev=0;
 const SHAPES={'9:16':[9,16],'16:9':[16,9],'1:1':[1,1],'4:5':[4,5]};
-const opt=()=>({style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
+/* Car and plane pickers, built from VEHICLES in render.js. The last choice is remembered on this device. */
+const keep={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+for(const[mode,box]of[['car','cars'],['plane','planes']]){
+  const saved=keep.get('vehicle-'+mode),all=VEHICLES[mode],first=saved in all?saved:Object.keys(all)[0];
+  $(box).innerHTML=Object.entries(all).map(([k,v])=>`<label><input type="radio" name="${mode}" value="${k}"${k===first?' checked':''}><span><svg viewBox="${mode==='car'?'-32 -32 64 64':'-40 -40 80 80'}" aria-hidden="true"><path d="${v.body}" fill="${v.fill||'#fff'}" stroke="#0a1420" stroke-width="4" stroke-linejoin="round"/>${v.detail?`<path d="${v.detail}" fill="#12202b"/>`:''}</svg>${v.name}</span></label>`).join('');
+}
+const opt=()=>({car:pick('car'),plane:pick('plane'),style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
 const size=s=>{const[a,b]=SHAPES[pick('shape')],k=s/Math.min(a,b);return[a*k,b*k].map(n=>Math.round(n/2)*2)};
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
@@ -125,7 +131,8 @@ for(const i of['from','to','detail','length'])$(i).onchange=()=>{if(rebuild()){s
 $('streets').onchange=$('dive').onchange=()=>{if(state.S)rebuild(false);if(!Tiles.ok)connect()};addEventListener('online',()=>connect());$('retry').onclick=()=>connect();
 Tiles.redraw=0;setInterval(()=>{if(!state.play&&!state.busy&&state.S&&Tiles.act){draw()}},300);
 for(const e of document.querySelectorAll('[name=shape]'))e.onchange=()=>{if(state.S){reframe();draw()}};
-for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;$('title').oninput=draw;
+for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;
+for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw()};$('title').oninput=draw;
 document.querySelector('form').onsubmit=e=>e.preventDefault();
 $('make').onclick=record;$('stop').onclick=()=>cancel=true;
 $('share').onclick=async()=>{try{await navigator.share({files:[new File([made.blob],made.name,{type:made.blob.type})]})}catch{}};
