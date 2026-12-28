@@ -1,4 +1,7 @@
 /* ---------- Drawing one frame ---------- */
+// Route colour "multi": each journey gets the next colour, so neighbouring journeys always differ
+const MULTI=['#ff4b2e','#ffc21a','#17b978','#1e90ff','#f0308f','#ff8a1f','#22c7d6','#a066ff'];
+const tint=(o,i)=>o.color==='multi'?MULTI[Math.max(0,i)%MULTI.length]:o.color;
 const STYLES={
   satellite:{img:'day',ocean:'#0a2747',land:'#55663f',border:'rgba(255,255,255,.42)',fg:'#fff',sh:'4,10,20',sky:['#04070f','#0a1424'],glow:'120,180,255',grid:'rgba(255,255,255,.05)',tiles:'voyager',dim:0},
   night:{img:'night',ocean:'#07101f',land:'#16243a',border:'rgba(150,190,240,.4)',fg:'#fff',sh:'2,5,12',sky:['#020308','#070d1b'],glow:'90,140,255',grid:'rgba(255,255,255,.04)',tiles:'dark_all',dim:0},
@@ -110,16 +113,16 @@ class Painter{
     if(o.labels)this.cities(cam,st,u,dt,jump,(1-out)*smooth(.3,1,T/S.intro),S,s);
     // route
     const near=smooth(0,2.5,cam.z);
-    for(let i=0;i<s.done;i++)this.leg(S.legs[i],1,cam,o,u,false,out);
-    if(s.leg!=null)this.leg(S.legs[s.leg],s.p,cam,o,u,true,0,s);
+    for(let i=0;i<s.done;i++)this.leg(S.legs[i],1,cam,o,u,false,out,null,tint(o,i));
+    if(s.leg!=null)this.leg(S.legs[s.leg],s.p,cam,o,u,true,0,s,tint(o,s.leg));
     // stops
     const seen=intro?0:s.leg!=null?s.leg:s.stop;
     const boxes=[];
     S.stops.forEach((q,i)=>{
       if(!q.real||i>seen||(intro&&T<S.intro*.6))return;const p=cam.P(q.v);if(!p.vis)return;
-      const age=T-(i?q.a:S.intro*.6),pop=age<.5?1+.8*Math.sin(Math.PI*Math.min(1,age/.5)):1,r=(6+2*near)*u*pop*(1-out*.25);
-      if(age<1.5){const f=age/1.5;x.globalAlpha=(1-f)*.8;x.strokeStyle=o.color;x.lineWidth=4*u;x.beginPath();x.ellipse(p.x,p.y,(8+70*f)*u,(8+70*f)*u*Math.cos(cam.tilt),0,0,7);x.stroke();x.globalAlpha=1}
-      x.fillStyle='#fff';x.beginPath();x.arc(p.x,p.y,r+3*u,0,7);x.fill();x.fillStyle=o.color;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill();
+      const age=T-(i?q.a:S.intro*.6),pop=age<.5?1+.8*Math.sin(Math.PI*Math.min(1,age/.5)):1,r=(6+2*near)*u*pop*(1-out*.25),c=tint(o,i-1); // the colour of the journey that arrived here
+      if(age<1.5){const f=age/1.5;x.globalAlpha=(1-f)*.8;x.strokeStyle=c;x.lineWidth=4*u;x.beginPath();x.ellipse(p.x,p.y,(8+70*f)*u,(8+70*f)*u*Math.cos(cam.tilt),0,0,7);x.stroke();x.globalAlpha=1}
+      x.fillStyle='#fff';x.beginPath();x.arc(p.x,p.y,r+3*u,0,7);x.fill();x.fillStyle=c;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill();
     });
     // stop names: newest first, skipped when they would collide
     x.textBaseline='middle';x.textAlign='left';const named=new Set;
@@ -129,7 +132,7 @@ class Painter{
       if(b[0]+w>W-20*u)b[0]=p.x-16*u-w;if(b[0]<10*u||boxes.some(k=>b[0]<k[0]+k[2]+8*u&&k[0]<b[0]+b[2]+8*u&&b[1]<k[1]+k[3]&&k[1]<b[1]+b[3]))continue;
       boxes.push(b);named.add(q.place);x.globalAlpha=smooth(0,.35,T-(i?q.a:S.intro*.7));this.text(q.place,b[0],p.y,st,u);x.globalAlpha=1;
     }
-    if(s.leg!=null)this.vehicle(S.legs[s.leg],s,cam,o,u);
+    if(s.leg!=null)this.vehicle(S.legs[s.leg],s,cam,o,u,tint(o,s.leg));
     this.hud(S,s,cam,T,o,st,u,out);
   }
   text(t,a,b,st,u){const x=this.x;x.strokeStyle=`rgba(${st.sh},.72)`;x.lineWidth=5*u;x.strokeText(t,a,b);x.fillStyle=st.fg;x.fillText(t,a,b)}
@@ -166,7 +169,7 @@ class Painter{
     for(const[c,a]of lab){const k=clamp(a+(on.has(c)?dt:-dt)*3,0,1);if((k<=0||jump)&&!on.has(c)){lab.delete(c);continue}lab.set(c,k);const p=cam.P(c.v);if(!p.vis)continue;x.globalAlpha=k*alpha*.78;x.fillStyle=st.fg;x.beginPath();x.arc(p.x,p.y,3*u,0,7);x.fill();this.text(c.name,p.x+9*u,p.y,st,u*.7)}
     x.globalAlpha=1;
   }
-  leg(l,p,cam,o,u,live,out,s){
+  leg(l,p,cam,o,u,live,out,s,c){
     const{x}=this,n=l.vs.length,end=live?s.i:n-1;let pts=[];
     const at=(v,k)=>cam.P(v,l.lift?l.lift*Math.sin(Math.PI*k):0);
     let lx=1e9,ly=1e9;for(let i=0;i<=end;i++){const q=at(l.vs[i],l.s[i]/l.len);if(i&&i<end&&q.vis&&Math.abs(q.x-lx)+Math.abs(q.y-ly)<2)continue;lx=q.x;ly=q.y;pts.push(q)}
@@ -177,7 +180,7 @@ class Painter{
       const g=[];for(let i=0;i<=end;i++)g.push(cam.P(l.vs[i]));if(live)g.push(cam.P(s.v));path(g);x.strokeStyle=`rgba(0,0,0,${live?.3:.16})`;x.lineWidth=5*u;x.stroke();
     }
     path(pts);
-    x.strokeStyle=o.color;x.globalAlpha=live?.22:.13+.1*out;x.lineWidth=(live?22:15)*u;x.stroke();x.globalAlpha=live?.4:.22;x.lineWidth=(live?12:9)*u;x.stroke();
+    x.strokeStyle=c;x.globalAlpha=live?.22:.13+.1*out;x.lineWidth=(live?22:15)*u;x.stroke();x.globalAlpha=live?.4:.22;x.lineWidth=(live?12:9)*u;x.stroke();
     x.globalAlpha=live?1:.86;x.lineWidth=(live?6:4.5)*u;x.stroke();x.globalAlpha=1;
     if(live&&pts.length>1){ // hot white tail behind the traveller
       let d=0,k=pts.length-1;const tail=190*u;
@@ -185,7 +188,7 @@ class Painter{
       x.globalAlpha=1;
     }
   }
-  vehicle(l,s,cam,o,u){
+  vehicle(l,s,cam,o,u,c){
     const{x}=this,e=.012,q=along(l,Math.min(1,s.p+e)),b=along(l,Math.max(0,s.p-e)),h=k=>l.lift*Math.sin(Math.PI*clamp(k,0,1)),A=cam.P(q.v,h(s.p+e)),B=cam.P(b.v,h(s.p-e)),p=cam.P(s.v,s.h);if(!p.vis)return;
     let t=Math.atan2(A.y-B.y,A.x-B.x)+Math.PI/2,k=u*(l.mode==='plane'?1.25+.5*Math.sin(Math.PI*s.p):1.05)*smooth(0,.06,s.p)*smooth(0,.06,1-s.p);if(k<.02*u)return;
     const g0=cam.P(s.v),m3=MODELS[l.mode]?.[o[l.mode]]&&M3.init()&&M3.get(l.mode,o[l.mode]);
@@ -199,7 +202,7 @@ class Painter{
     if(l.mode==='plane'){const g=cam.P(s.v);x.save();x.translate(g.x,g.y);x.rotate(t);x.scale(k*.8,k*.8);x.fillStyle='rgba(0,0,0,.35)';x.fill(P);x.restore()}
     const g=x.createRadialGradient(p.x,p.y,0,p.x,p.y,70*k);g.addColorStop(0,'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.beginPath();x.arc(p.x,p.y,70*k,0,7);x.fill();
     x.save();x.translate(p.x,p.y);
-    if(l.mode==='walk'){x.scale(k,k);x.fillStyle='#fff';x.beginPath();x.arc(0,0,21,0,7);x.fill();x.strokeStyle=o.color;x.lineWidth=5;x.stroke();x.fillStyle='#12202b';x.fill(P)}
+    if(l.mode==='walk'){x.scale(k,k);x.fillStyle='#fff';x.beginPath();x.arc(0,0,21,0,7);x.fill();x.strokeStyle=c;x.lineWidth=5;x.stroke();x.fillStyle='#12202b';x.fill(P)}
     else{x.rotate(t);x.scale(k,k);x.lineWidth=5;x.strokeStyle='rgba(10,20,32,.85)';x.stroke(P);x.fillStyle=fill;x.fill(P);if(D){x.fillStyle='#12202b';x.fill(new Path2D(D))}}
     x.restore();
   }
@@ -220,7 +223,7 @@ class Painter{
       x.textAlign='left';x.globalAlpha=mid*(arr?1:.55+.45*f);const dy=arr&&since<.4&&s.stop>0?0:(1-f)*14*u;
       fit(name,800,78,W-pad*2-kw-24*u);x.fillText(name,pad,base-34*u+dy);
       x.font=F(500,32);x.globalAlpha=mid*.9;if(!arr)x.fillText(L.A.place===dest.place?'Exploring':verb[L.mode],pad,base-122*u);x.fillText(sub,pad,base+16*u);
-      const y=base+46*u,w=W-pad*2,pr=clamp((T-S.intro)/(S.bodyEnd-S.intro),0,1);x.globalAlpha=mid*.3;x.fillRect(pad,y,w,5*u);x.globalAlpha=mid;x.fillStyle=o.color;x.fillRect(pad,y,w*pr,5*u);x.fillStyle=st.fg;
+      const y=base+46*u,w=W-pad*2,pr=clamp((T-S.intro)/(S.bodyEnd-S.intro),0,1);x.globalAlpha=mid*.3;x.fillRect(pad,y,w,5*u);x.globalAlpha=mid;x.fillStyle=tint(o,arr?s.stop-1:s.leg);x.fillRect(pad,y,w*pr,5*u);x.fillStyle=st.fg;
     }
     const range=S.timed?(()=>{const a=new Date(S.stops[0].t0),b=new Date(S.stops.at(-1).t1),m=d=>d.toLocaleDateString('en-GB',{month:'long',year:'numeric'});return m(a)===m(b)?m(a):a.getFullYear()===b.getFullYear()?a.toLocaleDateString('en-GB',{month:'long'})+' to '+m(b):m(a)+' to '+m(b)})():'';
     const title=1-smooth(S.intro*.62,S.intro*.85,T);
