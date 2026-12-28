@@ -1,4 +1,4 @@
-/* Draws one OpenStreetMap vector tile in the look of the chosen map style. Runs in a worker, or on the page if workers are blocked. */
+/* Draws one OpenStreetMap vector tile in the look of the chosen map style. Line widths are in units of S/1024: a tile covers about 1000 px of a 1080p frame (see Tiles.plan). Runs in a worker, or on the page if workers are blocked. */
 globalThis.PAL={
   satellite:{land:'#4b5a3f',town:'#5b6350',green:'#3d5634',sand:'#8a8060',ice:'#dfe6e6',water:'#143c66',build:'#717867',rail:'#8f957f',minor:'#8d927c',mid:'#c9c5a6',major:'#f0dfa6',way:'#ffd27a',edge:'#36422d'},
   night:{land:'#0e1829',town:'#121f35',green:'#0f2130',sand:'#172338',ice:'#1d2c46',water:'#060d1a',build:'#1a2943',rail:'#2b3b58',minor:'#2c3f60',mid:'#54688f',major:'#c9954d',way:'#ffbf66',edge:'#0a1220'},
@@ -13,12 +13,12 @@ globalThis.paintTile=(buf,style,z,S,mk)=>{
   area('landcover',p=>({wood:C.green,grass:C.green,farmland:null,sand:C.sand,ice:C.ice,wetland:C.green})[p.class]);
   area('landuse',p=>/residential|suburb|neighbourhood|commercial|industrial|retail/.test(p.class)?C.town:/cemetery|pitch|park|zoo/.test(p.class)?C.green:null);
   area('park',()=>C.green);area('water',()=>C.water);
-  x.strokeStyle=C.water;x.lineWidth=S/512*(z>11?2.2:1.2);x.beginPath();each('waterway',(f,k)=>{if(f.type===2)trace(f,k)});x.stroke();
+  x.strokeStyle=C.water;x.lineWidth=S/1024*(z>11?2.2:1.2);x.beginPath();each('waterway',(f,k)=>{if(f.type===2)trace(f,k)});x.stroke();
   area('aeroway',p=>/aerodrome|apron/.test(p.class)?C.town:null);
   if(z>12)area('building',()=>C.build);
   const kinds={rail:[],minor:[],mid:[],major:[],way:[]};
   each('transportation',(f,k)=>{if(f.type!==2)return;const p=f.properties,c=p.class;const g=/motorway|trunk/.test(c)?'way':/primary/.test(c)?'major':/secondary|tertiary/.test(c)?'mid':/minor|service|busway/.test(c)?'minor':/rail|transit/.test(c)&&p.brunnel!=='tunnel'?'rail':null;if(g)kinds[g].push([f,k])});
-  const u=S/512,W={rail:[.8,1],minor:[.7,2.4],mid:[1.2,4.2],major:[1.6,5.4],way:[2,6.2]},f=Math.max(0,Math.min(1,(z-8)/6));
+  const u=S/1024,W={rail:[.8,1],minor:[.7,2.4],mid:[1.2,4.2],major:[1.6,5.4],way:[2,6.2]},f=Math.max(0,Math.min(1,(z-8)/6));
   const go=(g,w,col)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();for(const[q,k]of kinds[g])trace(q,k);x.stroke()};
   const wd=g=>(W[g][0]+(W[g][1]-W[g][0])*f)*u;
   if(z>10)for(const g of['minor','mid','major','way'])go(g,wd(g)+1.6*u,C.edge);

@@ -83,7 +83,7 @@ async function record(){
       const target=new Mp4Muxer.ArrayBufferTarget,mux=new Mp4Muxer.Muxer({target,video:{codec:c.m,width:W,height:H,frameRate:fps},fastStart:'in-memory'});let fail=null;
       const enc=new VideoEncoder({output:(a,b)=>mux.addVideoChunk(a,b),error:e=>fail=e});enc.configure(c.k);const t0=performance.now();
       for(let i=0;i<N;i++){
-        if(cancel||fail)break;await paint(i);
+        if(cancel||fail)break;if(i%15===0&&o.streets)Tiles.ahead(S,cam,o,i/fps);await paint(i);
         const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%(fps*2)===0});f.close();
         while(enc.encodeQueueSize>5&&!fail)await new Promise(r=>setTimeout(r,2));
         if(i%6===0){px.drawImage(cv,0,0,view.width,view.height);const left=(performance.now()-t0)/(i+1)*(N-i-1)/1000;bar((i+1)/N,`${Math.floor((i+1)/N*100)}%${i>20?`, about ${left>90?Math.round(left/60)+' min':Math.max(1,Math.round(left))+' s'} left`:''}`);await breathe()}
@@ -132,7 +132,7 @@ $('play').onclick=()=>play(!state.play);view.onclick=()=>play(!state.play);
 $('seek').oninput=e=>{play(false);if(state.S){state.T=e.target.value/1000*state.S.total;if(state.T>=state.S.total)state.T-=.001;draw()}};
 for(const i of['from','to','detail','length'])$(i).onchange=()=>{if(rebuild()){say('');play(true)}};
 $('streets').onchange=$('dive').onchange=()=>{if(state.S)rebuild(false);if(!Tiles.ok)connect()};addEventListener('online',()=>connect());$('retry').onclick=()=>connect();
-Tiles.redraw=0;setInterval(()=>{if(!state.play&&!state.busy&&state.S&&Tiles.act){draw()}},300);
+Tiles.redraw=0;setInterval(()=>{if(!state.play&&!state.busy&&state.S&&Tiles.act){draw()}if(state.S&&!state.busy&&$('streets').checked)Tiles.ahead(state.S,state.cam,opt(),state.T)},300);
 for(const e of document.querySelectorAll('[name=shape]'))e.onchange=()=>{if(state.S){reframe();draw()}};
 for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;
 for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw();M3.load(e.name,e.value).then(()=>{if(!state.play)draw()})};$('title').oninput=draw;
