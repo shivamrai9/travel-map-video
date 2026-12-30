@@ -23,6 +23,10 @@ The site appears at `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/`. Every la
 
 When you change a file in `js`, `css` or `vendor`, change the `?v=` number on every script and stylesheet in `index.html` (they all use the same one). Browsers keep old files for up to 10 minutes, and the new number makes them load the matching versions at once.
 
+## Without a location file
+
+**Don’t have a Timeline.json file?** opens a four-step trip builder: states, places, starting point, then main character moments. Places outside India can be added too. The choices are kept in the browser's local storage on that device and are not uploaded.
+
 ## Files it reads
 
 Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP, GPX, KML, GeoJSON and CSV.
@@ -37,6 +41,9 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Which stops are shown, timing, camera moves | `js/story.js` |
 | Globe, route, vehicles, text in the video | `js/render.js` |
 | Car and plane models to choose from | `js/models3d.js` (files in `models/`) |
+| States, places and their icons | `js/places.js` |
+| Trip builder steps | `js/builder.js` |
+| Full page shown while a video is made | `js/studio.js` |
 | Street map colours and roads | `js/streets.js` |
 | Street map service | `js/tiles.js` |
 | Buttons, preview, video export, sample trip | `js/app.js` |

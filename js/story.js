@@ -59,16 +59,17 @@ function makeStory(data,opt){
   let pts=data.pts;
   if(data.timed){if(opt.from)pts=pts.filter(p=>p.t>=opt.from);if(opt.to)pts=pts.filter(p=>p.t<opt.to)}
   if(pts.length<2)return null;
+  const manual=!!data.manual; // places picked by hand: every one is a stop, in the order given
   const max=[6,12,24,45,80][opt.detail-1],ext=extent(pts);
-  let cl,r;
-  for(r of RADII){
+  let cl,r=4;
+  if(manual)cl=[];else for(r of RADII){
     if(r*250<ext.a*KM&&r<4)continue; // skip street scale for world-size trips
     cl=cluster(pts,r,data.timed);if(cl.filter(c=>c.stop).length-1<=max)break;
   }
   if(cl.filter(c=>c.stop).length-1>max){ // still too many: keep the farthest-apart stops
     const s=cl.filter(c=>c.stop);s.map((c,i)=>[c,i?ang(c.v,s[i-1].v):9]).sort((a,b)=>b[1]-a[1]).slice(max).forEach(([c])=>{if(c!==cl[0]&&c!==cl[cl.length-1])c.stop=false});
   }
-  if(cl.length<2){cl=[{v:pts[0].v,pts:[pts[0]],t0:pts[0].t,t1:pts[0].t,stop:1},...pts.slice(1,-1).map(p=>({v:p.v,pts:[p],t0:p.t,t1:p.t})),{v:pts.at(-1).v,pts:[pts.at(-1)],t0:pts.at(-1).t,t1:pts.at(-1).t,stop:1}]}
+  if(!manual&&cl.length<2){cl=[{v:pts[0].v,pts:[pts[0]],t0:pts[0].t,t1:pts[0].t,stop:1},...pts.slice(1,-1).map(p=>({v:p.v,pts:[p],t0:p.t,t1:p.t})),{v:pts.at(-1).v,pts:[pts.at(-1)],t0:pts.at(-1).t,t1:pts.at(-1).t,stop:1}]}
   const stops=[],legs=[];let way=[],totalKm=0;
   const mkStop=(c,real=true)=>{
     const lat=Math.asin(clamp(c.v[2],-1,1))/RAD,lng=Math.atan2(c.v[1],c.v[0])/RAD,n=nearest(lat,lng,r);
@@ -106,7 +107,7 @@ function makeStory(data,opt){
     });
     if(cur)push(cur,B,line.slice(ci),false);
   }
-  function push(A,B,line,fly){
+  function push(A,B,line,fly,mode){
     let vs=line.map(p=>p.v);vs[0]=A.v;vs[vs.length-1]=B.v;
     const km0=ang(A.v,B.v)*KM;let km=0;for(let i=1;i<vs.length;i++)km+=ang(vs[i-1],vs[i])*KM;
     if(!fly){
@@ -115,18 +116,22 @@ function makeStory(data,opt){
     }
     const f=[vs[0]];for(let i=1;i<vs.length;i++){const n=Math.min(120,Math.ceil(ang(vs[i-1],vs[i])/.012));for(let j=1;j<=n;j++)f.push(slerp(vs[i-1],vs[i],j/n))}
     const s=[0];for(let i=1;i<f.length;i++)s.push(s[i-1]+ang(f[i-1],f[i]));
-    legs.push({A,B,vs:f,s,len:s.at(-1)||1e-9,km,d:Math.max(...f.map(v=>ang(A.v,v))),mode:fly?'plane':modeFor(A.t1,B.t0,km,Math.max(.05,(B.t0-A.t1)/36e5)),lift:fly?clamp(ang(A.v,B.v)*.2,.004,.2):0,km0:Math.max(...f.map(v=>ang(A.v,v)))*KM});
+    legs.push({A,B,vs:f,s,len:s.at(-1)||1e-9,km,d:Math.max(...f.map(v=>ang(A.v,v))),mode:fly?'plane':mode||modeFor(A.t1,B.t0,km,Math.max(.05,(B.t0-A.t1)/36e5)),lift:fly?clamp(ang(A.v,B.v)*.2,.004,.2):0,km0:Math.max(...f.map(v=>ang(A.v,v)))*KM});
   }
   let prev=null;
   for(const c of cl){
     if(!c.stop){const st=Math.max(1,Math.ceil(c.pts.length/12));for(let i=0;i<c.pts.length;i+=st)way.push(c.pts[i]);continue}
     const s=mkStop(c);if(!prev)stops.push(s);else{addLegs(prev,s,way);stops.push(s)}prev=s;way=[];
   }
+  if(manual)for(const p of pts){
+    const s={v:p.v,lat:p.lat,lng:p.lng,t0:p.t,t1:p.t,real:true,place:p.name,cc:p.cc,country:p.region||'',state:p.st,home:p.home,moment:p.moment};
+    if(prev){totalKm+=ang(prev.v,s.v)*KM;push(prev,s,[{v:prev.v},{v:s.v}],p.via==='plane',p.via)}stops.push(s);prev=s;
+  }
   if(!legs.length)return null;
   // ---- timing
   const INTRO=3.4,OUTRO=5.2;let T=0;
   for(const l of legs)l.w=1.25+.55*Math.log10(1+l.km/4)+(l.mode==='plane'?.7:0)+Math.min(.8,l.vs.length/400);
-  for(const s of stops)s.w=s.real?.8:.12;
+  for(const s of stops)s.w=s.moment!=null?2.6:s.real?.8:.12; // main character moments stay on screen longer
   const sum=()=>legs.reduce((a,l)=>a+l.w,0)+stops.reduce((a,s)=>a+s.w,0),room=n=>opt.length?Math.max(6,opt.length-INTRO-OUTRO):clamp(n,8,111);
   // Dive to street level at each stop, when the length leaves time for it
   const legAdd=1.1,stopAdd=1,more=legs.length*legAdd+stops.filter(s=>s.real).length*stopAdd,dive=!!opt.dive&&room(sum()+more)/(sum()+more)>.72;
@@ -134,9 +139,9 @@ function makeStory(data,opt){
   const nat=sum(),body=room(nat),k=body/nat;
   T=INTRO;stops.forEach((s,i)=>{s.a=T;T+=s.w*k;s.b=T;const l=legs[i];if(l){l.a=T;T+=l.w*k;l.b=T}});
   const bodyEnd=T;T+=OUTRO;
-  const real=stops.filter(s=>s.real),days=data.timed?Math.max(1,Math.round((stops.at(-1).t1-stops[0].t0)/864e5)):0;
-  return{stops,legs,total:T,dive,intro:INTRO,outro:OUTRO,bodyEnd,ext:extent(stops.concat(legs.flatMap(l=>l.vs.filter((_,i)=>i%8===0).map(v=>({v}))))),timed:data.timed,
-    stats:{km:totalKm,days,flights:legs.filter(l=>l.mode==='plane').length,countries:new Set(real.map(s=>s.cc).filter(Boolean)).size,places:new Set(real.map(s=>s.place).filter(Boolean)).size}};
+  const real=stops.filter(s=>s.real),seen=manual?real.filter(s=>!s.home):real,days=data.timed?Math.max(1,Math.round((stops.at(-1).t1-stops[0].t0)/864e5)):0;
+  return{stops,legs,total:T,dive,intro:INTRO,outro:OUTRO,bodyEnd,ext:extent(stops.concat(legs.flatMap(l=>l.vs.filter((_,i)=>i%8===0).map(v=>({v}))))),timed:data.timed,label:data.label||'',
+    stats:{km:totalKm,days,flights:legs.filter(l=>l.mode==='plane').length,states:manual?new Set(seen.map(s=>s.state).filter(Boolean)).size:0,countries:new Set(seen.map(s=>s.cc).filter(Boolean)).size,places:new Set(seen.map(s=>s.place).filter(Boolean)).size}};
 }
 const ease=p=>{const a=.32,v=1/(1-a);return p<a?v*p*p/(2*a):p>1-a?1-v*(1-p)*(1-p)/(2*a):v*(p-a/2)}; // gentle start and stop, constant cruise
 function along(l,p){

@@ -50,11 +50,11 @@ async function take(files){
   try{
     const d=await readFiles([...files],say);useData(d);
     say(`Loaded ${d.pts.length.toLocaleString('en-US')} locations from ${[...d.kinds].join(', ')||'your file'}.${d.timed?'':' No dates were found, so the points play in file order.'}`);
-    $('sample').hidden=true;play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'});
+    $('sample').hidden=true;$('trip').textContent=NOFILE;play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'});
   }catch(e){say(e.message||'That file could not be read.',true)}
 }
 function useData(d){
-  state.data=d;$('dates').hidden=!d.timed;$('from').value=$('to').value='';
+  state.data=d;$('dates').hidden=!d.timed;$('stopsRow').hidden=!!d.manual;$('from').value=$('to').value='';
   if(d.timed){$('from').min=$('to').min=iso(d.pts[0].t);$('from').max=$('to').max=iso(d.pts.at(-1).t);$('from').value=$('from').min;$('to').value=$('to').max;}
   $('detail').value=3;$('length').value='0';rebuild();
 }
@@ -69,15 +69,16 @@ async function codecFor(w,h,fps,rate){
   return null;
 }
 let cancel=false,made=null;
+const NOFILE=$('trip').textContent;
 async function record(){
-  if(state.busy||!state.S)return;play(false);state.busy=true;cancel=false;$('result').hidden=true;$('work').hidden=false;$('make').disabled=true;document.querySelector('form').inert=true;$('play').disabled=$('seek').disabled=true;
+  if(state.busy||!state.S)return;play(false);state.busy=true;cancel=false;Studio.open(state.S);$('make').disabled=true;document.querySelector('form').inert=true;$('play').disabled=$('seek').disabled=true;
   if(made){URL.revokeObjectURL(made.url);made=null}
   const fps=+$('fps').value,[W,H]=size(+$('quality').value),S=state.S,o=opt(),rate=Math.round(W*H*fps*(fps>30?.15:.2)),cv=document.createElement('canvas');let P,lock;
-  const bar=(f,t)=>{$('bar').value=f;$('prog').textContent=t};
+  const bar=(f,t)=>Studio.at(f,t,S);let done=false,fail=false;
   try{
     try{lock=await navigator.wakeLock?.request('screen')}catch{}
     bar(0,'Loading the car and plane…');await M3.ready(o); // every frame needs the chosen models
-    P=new Painter(cv,W,H);const cam=makeCamera(S,W,H,o.streets&&Tiles.ok),N=Math.floor(S.total*fps),px=view.getContext('2d'),c=await codecFor(W,H,fps,rate);let blob,ext='mp4';
+    P=new Painter(cv,W,H);const cam=makeCamera(S,W,H,o.streets&&Tiles.ok),N=Math.floor(S.total*fps),c=await codecFor(W,H,fps,rate);let blob,ext='mp4';
     const paint=async i=>{const T=i/fps,k=cam(T);if(o.streets&&Tiles.ok){await Tiles.ready(k,o)}P.frame(S,k,T,o)};
     if(c){
       const target=new Mp4Muxer.ArrayBufferTarget,mux=new Mp4Muxer.Muxer({target,video:{codec:c.m,width:W,height:H,frameRate:fps},fastStart:'in-memory'});let fail=null;
@@ -86,7 +87,7 @@ async function record(){
         if(cancel||fail)break;if(i%15===0&&o.streets)Tiles.ahead(S,cam,o,i/fps);await paint(i);
         const f=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(f,{keyFrame:i%(fps*2)===0});f.close();
         while(enc.encodeQueueSize>5&&!fail)await new Promise(r=>setTimeout(r,2));
-        if(i%6===0){px.drawImage(cv,0,0,view.width,view.height);const left=(performance.now()-t0)/(i+1)*(N-i-1)/1000;bar((i+1)/N,`${Math.floor((i+1)/N*100)}%${i>20?`, about ${left>90?Math.round(left/60)+' min':Math.max(1,Math.round(left))+' s'} left`:''}`);await breathe()}
+        if(i%6===0){Studio.show(cv);const left=(performance.now()-t0)/(i+1)*(N-i-1)/1000;bar((i+1)/N,`${Math.floor((i+1)/N*100)}%${i>20?`, about ${left>90?Math.round(left/60)+' min':Math.max(1,Math.round(left))+' s'} left`:''}`);await breathe()}
       }
       if(fail)throw fail;if(cancel){enc.close();return}
       await enc.flush();enc.close();mux.finalize();blob=new Blob([target.buffer],{type:'video/mp4'});
@@ -94,14 +95,14 @@ async function record(){
       if(!cv.captureStream||typeof MediaRecorder==='undefined')throw Error('This browser cannot make videos. Open the page in an up-to-date Chrome, Edge or Safari.');
       const type=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';ext=/mp4/.test(type)?'mp4':'webm';
       await paint(0);const rec=new MediaRecorder(cv.captureStream(fps),{mimeType:type,videoBitsPerSecond:rate}),parts=[];rec.ondataavailable=e=>parts.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start(500);const t0=performance.now();
-      for(;;){const T=(performance.now()-t0)/1000;if(cancel||T>=S.total)break;await paint(T*fps);px.drawImage(cv,0,0,view.width,view.height);bar(T/S.total,`${Math.floor(T/S.total*100)}%, recording live`);await new Promise(requestAnimationFrame)}
+      for(;;){const T=(performance.now()-t0)/1000;if(cancel||T>=S.total)break;await paint(T*fps);Studio.show(cv);bar(T/S.total,`${Math.floor(T/S.total*100)}%, recording live`);await new Promise(requestAnimationFrame)}
       rec.stop();await done;if(cancel)return;blob=new Blob(parts,{type:type||'video/webm'});
     }
     const name=((o.title||'My travels').normalize('NFKD').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'My travels')+'.'+ext;
     made={blob,name,url:URL.createObjectURL(blob)};$('film').src=made.url;$('save').href=made.url;$('save').download=name;$('meta').textContent=`${W} × ${H}, ${clock(S.total)}, ${(blob.size/1048576).toFixed(1)} MB`;
-    let can=false;try{can=navigator.canShare?.({files:[new File([blob],name,{type:blob.type})]})}catch{}$('share').hidden=!can;$('result').hidden=false;$('save').click();$('result').scrollIntoView({block:'nearest',behavior:'smooth'});
-  }catch(e){say('The video stopped: '+(e.message||e)+' Try 720p or a shorter length.',true);$('msg').scrollIntoView({block:'nearest'})}
-  finally{P?.free();try{lock?.release()}catch{}state.busy=false;$('work').hidden=true;$('make').disabled=$('play').disabled=$('seek').disabled=false;document.querySelector('form').inert=false;draw()}
+    let can=false;try{can=navigator.canShare?.({files:[new File([blob],name,{type:blob.type})]})}catch{}$('share').hidden=!can;done=true;Studio.done();$('save').click();
+  }catch(e){say('The video stopped: '+(e.message||e)+' Try 720p or a shorter length.',true);fail=true}
+  finally{P?.free();try{lock?.release()}catch{}state.busy=false;if(!done)Studio.close();if(fail)$('msg').scrollIntoView({block:'nearest'});$('make').disabled=$('play').disabled=$('seek').disabled=false;document.querySelector('form').inert=false;draw()}
 }
 /* ---------- Sample trip, in the same format Google Maps exports ---------- */
 function sampleTrip(){
@@ -115,15 +116,16 @@ Tiles.changed=()=>{const ok=Tiles.ok;$('snote').textContent=ok?'Connected. Shows
 /* ---------- Start ---------- */
 const load=n=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=`images/${n}.jpg`});
 const grab=async(f,as)=>{const r=await fetch('data/'+f);if(!r.ok)throw Error(f+' is missing');return r[as]()};
-(async()=>{
+const booted=(async()=>{
   const[cities,w110,w50]=await Promise.all([grab('cities.txt','text'),grab('countries-110m.json','json'),grab('countries-50m.json','json')]);
   loadCities(cities.trim());BIG=CITIES.filter(c=>c.pop>=15e4).sort((a,b)=>b.pop-a.pop);
   loadGeo(w110,w50);
   [IMG.day,IMG.night,IMG.topo]=await Promise.all(['earth-day','earth-night','earth-relief'].map(load));
   await Promise.race([Promise.all(['500 20px Archivo','600 20px Archivo','700 20px Archivo','800 20px Archivo'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(r=>setTimeout(r,1500))]);
   const o=newOut();parseJSON(sampleTrip(),o);useData(tidy(o));$('boot').remove();
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)play(true);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!$('builder').open)play(true);
 connect();
+  return true;
 })().catch(e=>{$('boot').textContent=location.protocol==='file:'?'Open this through a web server. See README.md.':'The map could not load. Refresh the page to try again.';console.error(e)});
 $('file').onchange=e=>{take(e.target.files).then(()=>e.target.value='')};
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('over')});
@@ -137,6 +139,6 @@ for(const e of document.querySelectorAll('[name=shape]'))e.onchange=()=>{if(stat
 for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;
 for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw();M3.load(e.name,e.value).then(()=>{if(!state.play)draw()})};$('title').oninput=draw;
 document.querySelector('form').onsubmit=e=>e.preventDefault();
-$('make').onclick=record;$('stop').onclick=()=>cancel=true;
+$('make').onclick=record;$('stop').onclick=()=>{cancel=true;$('stop').disabled=true;$('say').textContent='Stopping…'};
 $('share').onclick=async()=>{try{await navigator.share({files:[new File([made.blob],made.name,{type:made.blob.type})]})}catch{}};
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(state.S&&!state.busy){reframe();draw()}},200)});
