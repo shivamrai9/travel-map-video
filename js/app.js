@@ -100,7 +100,7 @@ async function record(){
     }
     const name=((o.title||'My travels').normalize('NFKD').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'My travels')+'.'+ext;
     made={blob,name,url:URL.createObjectURL(blob)};$('film').src=made.url;$('save').href=made.url;$('save').download=name;$('meta').textContent=`${W} × ${H}, ${clock(S.total)}, ${(blob.size/1048576).toFixed(1)} MB`;
-    let can=false;try{can=navigator.canShare?.({files:[new File([blob],name,{type:blob.type})]})}catch{}$('share').hidden=!can;done=true;Studio.done();$('save').click();
+    done=true;Studio.done();offerSave(made);
   }catch(e){say('The video stopped: '+(e.message||e)+' Try 720p or a shorter length.',true);fail=true}
   finally{P?.free();try{lock?.release()}catch{}state.busy=false;if(!done)Studio.close();if(fail)$('msg').scrollIntoView({block:'nearest'});$('make').disabled=$('play').disabled=$('seek').disabled=false;document.querySelector('form').inert=false;draw()}
 }
@@ -140,5 +140,22 @@ for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#la
 for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw();M3.load(e.name,e.value).then(()=>{if(!state.play)draw()})};$('title').oninput=draw;
 document.querySelector('form').onsubmit=e=>e.preventDefault();
 $('make').onclick=record;$('stop').onclick=()=>{cancel=true;$('stop').disabled=true;$('say').textContent='Stopping…'};
-$('share').onclick=async()=>{try{await navigator.share({files:[new File([made.blob],made.name,{type:made.blob.type})]})}catch{}};
+/* Keeping the finished video. On iPhone and iPad a download lands in the Files app, not Photos, and a download that
+   no tap started is often blocked, so there the share sheet ("Save Video" puts it in Photos) is the main button and
+   nothing downloads by itself. Elsewhere the file downloads at once, and Share is offered where the browser has it. */
+const APPLE_TOUCH=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+function offerSave(m){
+  m.file=new File([m.blob],m.name,{type:m.blob.type});let can=false;try{can=!!navigator.canShare?.({files:[m.file]})}catch{}
+  const save=$('save'),share=$('share'),tip=$('savetip');share.hidden=!can;tip.hidden=true;
+  if(APPLE_TOUCH&&can){
+    share.textContent='Save to Photos';share.className='main';save.before(share);save.textContent='Save to Files';save.className='btn';
+    tip.textContent='In the menu that opens, tap Save Video. It goes to your Photos, ready for Instagram.';tip.hidden=false;share.focus();
+  }else{
+    share.textContent='Share or save to photos';share.className='';save.after(share);save.textContent='Download video';save.className='btn main';
+    if(APPLE_TOUCH){tip.textContent='To put it in Photos: tap Download video, open the Files app, open the video, then tap Share and Save Video.';tip.hidden=false}
+    else save.click();
+  }
+}
+// called straight from the tap, with the file made in advance: iOS refuses to share once the tap is "used up"
+$('share').onclick=()=>{navigator.share({files:[made.file]}).catch(e=>{if(e?.name!=='AbortError'){$('savetip').textContent='Sharing did not work here. Use '+$('save').textContent+' instead.';$('savetip').hidden=false}})};
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(state.S&&!state.busy){reframe();draw()}},200)});
