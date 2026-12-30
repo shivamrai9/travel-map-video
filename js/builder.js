@@ -91,7 +91,7 @@ ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${
           (open?`<li class="addbox"><h4>Add a stop ${esc(spot)}</h4>${opts.length?`<p class="soft">Been here before? Tap it.</p><div class="chips">${opts.map(p=>`<button type="button" class="chip" data-again="${esc(p.id)}" aria-label="Add ${esc(p.name)} here">${placeIcon(p.ic||'p')}${esc(p.name)}${p.hm?'<small>home</small>':''}</button>`).join('')}</div>`:''}<div id="bfind2"></div></li>`:'');
       };
       const row=(p,i)=>`<li data-n="${i}" class="${[p.note!=null?'star':'',visit[i]>1?'repeat':'',p.k===lastK?'fresh':''].join(' ').trim()}">
-<div class="line"><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}${visit[i]>1?` <span class="again">${nth(visit[i])} visit</span>`:''}</b><small>${esc(where(p))}</small></span>
+<div class="line"><span class="grip" aria-hidden="true" title="Drag to move"><svg viewBox="0 0 10 16"><circle cx="2.5" cy="3" r="1.6"/><circle cx="7.5" cy="3" r="1.6"/><circle cx="2.5" cy="8" r="1.6"/><circle cx="7.5" cy="8" r="1.6"/><circle cx="2.5" cy="13" r="1.6"/><circle cx="7.5" cy="13" r="1.6"/></svg></span><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}${visit[i]>1?` <span class="again">${nth(visit[i])} visit</span>`:''}</b><small>${esc(where(p))}</small></span>
 ${prev(i)&&!same(prev(i),p)?`<select data-do="via" aria-label="How you got to ${esc(p.name)}">${[['','Auto: '+how(prev(i),{...p,via:''})],['car','Car'],['train','Train'],['plane','Plane'],['boat','Boat']].map(([v,t])=>`<option value="${v}"${(p.via||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}
 <button type="button" data-do="up" aria-label="Move ${esc(p.name)} earlier"${i?'':' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move ${esc(p.name)} later"${i<L.length-1?'':' disabled'}>↓</button><button type="button" class="st" data-do="star" aria-pressed="${p.note!=null}" aria-label="Main character moment in ${esc(p.name)}">${p.note!=null?'★':'☆'}</button><button type="button" class="del" data-do="del" aria-label="Remove this visit to ${esc(p.name)}">✕</button></div>
 ${p.note!=null?`<div class="note"><label><b>What made it special?</b><input type="text" data-do="note" maxlength="40" value="${esc(p.note)}" placeholder="Write a few words, or leave it empty"></label><div class="chips">${NOTES.map(n=>`<button type="button" class="chip" data-do="preset" aria-pressed="${p.note===n}">${n}</button>`).join('')}</div></div>`:''}</li>`;
@@ -117,6 +117,32 @@ ${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${arme
         else if(d==='preset'){const t=e.target.closest('button').textContent;p.note=p.note===t?'':t;again(i,'note')}
         else if(d==='up'||d==='down'){const j=i+(d==='up'?-1:1);[L[i],L[j]]=[L[j],L[i]];D.picks=[...L,...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;again(j,d)}
         else if(d==='del'){D.picks=D.picks.filter(x=>x!==p);adding=null;armed=false;redraw();(body.querySelector(`li[data-n="${Math.min(i,L.length-2)}"] [data-do="del"]`)||body.querySelector('[data-at]'))?.focus({preventScroll:true})}};
+      // Drag a stop by its handle to move it, with a mouse or a finger (the browser's own drag and drop does
+      // nothing on phones). Only the handle starts a drag, so the list still scrolls. The ↑ ↓ buttons stay for keyboards.
+      list.onpointerdown=e=>{
+        const h=e.target.closest('.grip');if(!h||e.button>0)return;e.preventDefault();
+        const li=h.closest('li[data-n]'),moved=L[+li.dataset.n];let py=e.clientY,raf=0,live=true;
+        const dy=py-li.getBoundingClientRect().top;
+        list.classList.add('dragging');li.classList.add('lift');
+        const place=()=>{li.style.transform='';li.style.transform=`translateY(${py-dy-li.getBoundingClientRect().top}px)`};
+        const swap=()=>{ // move past a neighbour once the lifted stop's middle crosses its middle
+          const rows=[...list.querySelectorAll('li[data-n]')],k=rows.indexOf(li),mid=py-dy+li.offsetHeight/2,c=r=>{const b=r.getBoundingClientRect();return b.top+b.height/2};
+          if(rows[k-1]&&mid<c(rows[k-1]))list.insertBefore(li,rows[k-1]);else if(rows[k+1]&&mid>c(rows[k+1]))rows[k+1].after(li);else return;place();
+        };
+        const edge=()=>{ // near the top or bottom of the list, scroll it
+          if(!live)return;const r=body.getBoundingClientRect(),v=py<r.top+56?-(r.top+56-py)/5:py>r.bottom-56?(py-r.bottom+56)/5:0;
+          if(v){body.scrollTop+=v;place();swap()}raf=requestAnimationFrame(edge)};
+        place();raf=requestAnimationFrame(edge);
+        // listened for on the window: moving the row in the page releases any pointer capture on its handle
+        const id=e.pointerId,move=ev=>{if(ev.pointerId!==id)return;py=ev.clientY;place();swap()},drop=ev=>{
+          if(ev.pointerId!==id)return;live=false;cancelAnimationFrame(raf);removeEventListener('pointermove',move);removeEventListener('pointerup',drop);removeEventListener('pointercancel',drop);
+          const L2=[...list.querySelectorAll('li[data-n]')].map(x=>L[+x.dataset.n]);
+          if(ev.type==='pointercancel'||L2.every((p,j)=>p===L[j])){redraw();return}
+          D.picks=[...L2,...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;armed=false;lastK=moved.k;redraw();
+          body.querySelector(`li[data-n="${L2.indexOf(moved)}"]`)?.scrollIntoView({block:'nearest'});
+        };
+        addEventListener('pointermove',move);addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+      };
       // Escape closes the add-a-stop box rather than the whole builder
       list.onkeydown=e=>{if(e.key==='Escape'&&adding!=null){e.preventDefault();const i=adding;adding=null;redraw();body.querySelector(`[data-at="${i}"]`)?.focus({preventScroll:true})}};
       list.oninput=e=>{const[,p,d]=at(e);if(d==='note'){p.note=e.target.value;for(const c of e.target.closest('.note').querySelectorAll('.chip'))c.setAttribute('aria-pressed',c.textContent===p.note);save()}};

@@ -242,7 +242,7 @@ function makeCamera(S,W,H,close){
     const lat=Math.asin(clamp(c[2],-1,1)),lon=Math.atan2(c[1],c[0]),e=[-Math.sin(lon),Math.cos(lon),0],n=cross(c,e);
     const cb=Math.cos(b),sb=Math.sin(b),ct=Math.cos(tilt),stt=Math.sin(tilt);
     const right=[0,1,2].map(i=>cb*e[i]+sb*n[i]),fw=[0,1,2].map(i=>cb*n[i]-sb*e[i]);
-    const cam={c,R,tilt,z,lat,right,up:[0,1,2].map(i=>ct*fw[i]+stt*c[i]),view:[0,1,2].map(i=>ct*c[i]-stt*fw[i]),cx:W/2,cy:H*(H>W?.47:.5),W,H,m};
+    const cam={c,R,tilt,z,lat,right,up:[0,1,2].map(i=>ct*fw[i]+stt*c[i]),view:[0,1,2].map(i=>ct*c[i]-stt*fw[i]),cx:W/2,cy:H*(H>W?lerp(.52,.67,end):.5),W,H,m};
     const U=cam.right,Y=cam.up,Z=cam.view,sx=cam.cx,sy=cam.cy+R*Math.sin(tilt);
     cam.P=(v,h=0)=>{const k=1+h,a=v[0]*k-c[0],b=v[1]*k-c[1],d=v[2]*k-c[2],x=cam.cx+R*(a*U[0]+b*U[1]+d*U[2]),y=cam.cy-R*(a*Y[0]+b*Y[1]+d*Y[2]);return{x,y,vis:v[0]*Z[0]+v[1]*Z[1]+v[2]*Z[2]>0||(h>0&&Math.hypot(x-sx,y-sy)>R)}};
     return cam;

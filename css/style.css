@@ -88,6 +88,8 @@ body:has(.page[open]){overflow:hidden}
 .again{display:inline-block;vertical-align:2px;margin-left:4px;font:700 12px/1 var(--round);padding:5px 9px;border-radius:99px;background:#d8edfb;color:#174a6b;white-space:nowrap}
 .trip .repeat{border-color:#b8daf0}.trip .repeat.star{border-color:var(--acc)}
 .line .del{color:var(--soft);font-size:15px}.line .del:hover{color:var(--bad);border-color:#e58a80}
+.line .grip{align-self:stretch;display:flex;align-items:center;justify-content:center;width:22px;margin:-10px -4px -10px -6px;padding:0 2px;color:#9db4c4;cursor:grab;touch-action:none;user-select:none}.line .grip svg{width:10px;height:16px;fill:currentColor}.line .grip:hover{color:var(--blue)}
+.trip.dragging{user-select:none}.trip.dragging .gap,.trip.dragging .addbox{display:none}.trip li.lift{position:relative;z-index:3;border-color:var(--blue);box-shadow:0 12px 28px rgba(34,56,74,.22)}.trip li.lift .grip{cursor:grabbing;color:var(--blue)}
 #bsort.warn{border-color:#e58a80;background:#ffe3e0;color:#7a2d25}
 .fresh{animation:fresh 1.4s ease-out}@keyframes fresh{from{box-shadow:0 0 0 6px #ffcf4d99;transform:scale(1.015)}to{box-shadow:0 0 0 0 #ffcf4d00;transform:none}}
 
@@ -105,5 +107,5 @@ body:has(.page[open]){overflow:hidden}
 @media(max-width:900px){main{display:flex;flex-direction:column;gap:20px;padding:20px 14px 48px;min-height:0}aside{display:contents}header,.start{order:-1}.stage{position:static;height:min(72vh,640px);padding:0;flex:none}h1{font-size:31px}}
 @media(max-width:560px){.tiles{grid-template-columns:repeat(4,1fr);gap:8px}.tile{min-height:78px;padding:6px 2px}.tile b{font-size:22px}.tile small{font-size:11px}.wide b{font-size:18px}
 .top,.foot{padding-left:14px;padding-right:14px;gap:8px}.foot{flex-wrap:wrap}.foot .soft{order:-1;flex:1 0 100%;text-align:center}.foot button{flex:1}
-#bbody{padding:10px 14px 24px}.line{flex-wrap:wrap;gap:6px}.line .nm{flex:1 0 calc(100% - 40px)}.line select{flex:1;margin-left:24px;font-size:15px;padding:4px 2px}.line button{min-width:40px}.trip li{padding:10px}.note{padding-left:4px}}
+#bbody{padding:10px 14px 24px}.line{flex-wrap:wrap;gap:6px}.line .nm{flex:1 0 calc(100% - 64px)}.line select{flex:1;margin-left:24px;font-size:15px;padding:4px 2px}.line button{min-width:40px}.trip li{padding:10px}.note{padding-left:4px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.photo,.hop,.tile,.fresh{animation:none;transition:none}}

@@ -214,44 +214,63 @@ class Painter{
     for(let i=0;i<14;i++){const t=i*2.4+a*.25,e=1-Math.pow(1-clamp(a/.9,0,1),3),d=(60+(i*53%90))*u*(.3+e);x.globalAlpha=f*(.55+.45*Math.sin(a*5+i*1.7));x.fillStyle=i%3?'#ffd25e':'#fff';star(p.x+Math.cos(t)*d,p.y+Math.sin(t)*d,(9+i*7%11)*u)}
     const cap=q.moment.trim(),F=(w,z)=>`${w} ${z*u}px Archivo,system-ui,sans-serif`,max=Math.min(W*.8,860*u),lines=cap?wrap(x,cap,max-90*u,F(800,58)).slice(0,3):[];
     x.font=F(800,58);let w=Math.max(0,...lines.map(l=>x.measureText(l).width));const head='Main character moment';x.font=F(600,33);w=Math.min(max,Math.max(w,x.measureText(head).width+48*u)+90*u);
-    const h=(lines.length?96+lines.length*66:84)*u,y0=H*(H>W?.13:.07),k=a<.5?.86+.14*smooth(.1,.5,a)+.05*Math.sin(Math.PI*clamp((a-.1)/.4,0,1)):1;
+    const h=(lines.length?96+lines.length*66:84)*u,y0=H*(H>W?.56:.07),k=a<.5?.86+.14*smooth(.1,.5,a)+.05*Math.sin(Math.PI*clamp((a-.1)/.4,0,1)):1;
     x.save();x.globalAlpha=f;x.translate(W/2,y0+h/2);x.scale(k,k);x.fillStyle='rgba(20,34,46,.22)';x.beginPath();x.roundRect(-w/2,-h/2+8*u,w,h,36*u);x.fill();x.fillStyle='#ffd25e';x.beginPath();x.roundRect(-w/2,-h/2,w,h,36*u);x.fill();
     x.fillStyle='#22384a';x.textBaseline='middle';x.textAlign='left';x.font=F(600,33);const hw=x.measureText(head).width+48*u,hy=-h/2+44*u;star(-hw/2+16*u,hy,19*u);x.fillText(head,-hw/2+48*u,hy);
     x.textAlign='center';lines.forEach((l,i)=>{x.font=F(800,58);const m=x.measureText(l).width;if(m>w-60*u)x.font=F(800,58*(w-60*u)/m);x.fillText(l,0,hy+(66+i*66)*u)});x.restore();x.globalAlpha=1;
   }
+  // Text over the map. Tall videos (9:16, 4:5) keep everything in Instagram's safe zone: the caption, name and
+  // buttons cover the bottom quarter and the lower right, so the card, numbers and title sit at the top.
   hud(S,s,cam,T,o,st,u,out){
     const{x,W,H}=this,pad=56*u,F=(w,z)=>`${w} ${z*u}px Archivo,system-ui,sans-serif`,mid=smooth(S.intro*.75,S.intro,T)*(1-smooth(S.bodyEnd,S.bodyEnd+.6,T)),tall=H>W;
-    const g=x.createLinearGradient(0,H*(tall?.7:.62),0,H);g.addColorStop(0,`rgba(${st.sh},0)`);g.addColorStop(1,`rgba(${st.sh},.86)`);x.fillStyle=g;x.fillRect(0,H*.6,W,H*.4);
-    if(out>0){const t=x.createLinearGradient(0,0,0,H*.3);t.addColorStop(0,`rgba(${st.sh},.8)`);t.addColorStop(1,`rgba(${st.sh},0)`);x.globalAlpha=out;x.fillStyle=t;x.fillRect(0,0,W,H*.3);x.globalAlpha=1}
+    if(o.style!=='atlas'){ // soft cinematic vignette
+      const v=x.createRadialGradient(W/2,H*.48,Math.min(W,H)*.42,W/2,H*.48,Math.hypot(W,H)*.62);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.38)');x.fillStyle=v;x.fillRect(0,0,W,H)}
+    const shade=(y0,y1,k)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,`rgba(${st.sh},${k})`);g.addColorStop(1,`rgba(${st.sh},0)`);x.fillStyle=g;x.fillRect(0,Math.min(y0,y1),W,Math.abs(y1-y0))};
+    if(tall){x.globalAlpha=Math.max(mid,out);shade(0,H*.36,.82);x.globalAlpha=1;shade(H,H*.86,.45)}
+    else{shade(H,H*.62,.86);if(out>0){x.globalAlpha=out;shade(0,H*.3,.8);x.globalAlpha=1}}
     const fit=(t,w,z,max)=>{x.font=F(w,z);const k=x.measureText(t).width;if(k>max)x.font=F(w,z*max/k)};
     x.fillStyle=st.fg;x.textBaseline='alphabetic';
     const D=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),un=o.miles?.621371:1,num=k=>Math.round(k*un).toLocaleString('en-US')+(o.miles?' mi':' km');
-    const base=H-pad-(tall?70*u:0);
     if(mid>0){
       const arr=s.leg==null,q=S.stops[arr?s.stop:s.leg+1],k=arr?s.stop:s.leg,since=T-(arr?q.a:S.legs[s.leg].a),f=smooth(0,.4,since);
       const L=arr?null:S.legs[s.leg],verb={plane:'Flying to',car:'Driving to',train:'By train to',boat:'Sailing to',walk:'On foot to'};
-      const dest=q.real?q:S.stops.slice(k+1).find(z=>z.real)||q;
+      const dest=q.real?q:S.stops.slice(k+1).find(z=>z.real)||q,col=tint(o,arr?s.stop-1:s.leg);
       const name=dest.place||(dest.country||'On the way'),sub=arr?[dest.country,S.timed?D(s.t):''].filter(Boolean).join('  ·  '):S.timed?D(s.t):dest.country;
-      const right=W-pad;x.globalAlpha=mid;x.textAlign='right';x.font=F(700,46);const kmT=num(s.km),kw=x.measureText('88,888 km').width;x.fillText(kmT,right,base-34*u);
-      x.textAlign='left';x.globalAlpha=mid*(arr?1:.55+.45*f);const dy=arr&&since<.4&&s.stop>0?0:(1-f)*14*u;
-      fit(name,800,78,W-pad*2-kw-24*u);x.fillText(name,pad,base-34*u+dy);
-      x.font=F(500,32);x.globalAlpha=mid*.9;if(!arr)x.fillText(dest.home?'Heading home to':L.A.place===dest.place?'Exploring':verb[L.mode],pad,base-122*u);x.fillText(sub,pad,base+16*u);
-      const y=base+46*u,w=W-pad*2,pr=clamp((T-S.intro)/(S.bodyEnd-S.intro),0,1);x.globalAlpha=mid*.3;x.fillRect(pad,y,w,5*u);x.globalAlpha=mid;x.fillStyle=tint(o,arr?s.stop-1:s.leg);x.fillRect(pad,y,w*pr,5*u);x.fillStyle=st.fg;
+      // tall: progress at the very top, then the card; wide: the card at the bottom, progress under it
+      const top=H*.105,base=tall?top+214*u:H-pad,bar=tall?top:base+46*u,nameY=tall?top+150*u:base-34*u,verbY=tall?top+62*u:base-122*u,subY=tall?top+210*u:base+16*u;
+      const right=W-pad;x.globalAlpha=mid;x.textAlign='right';x.font=F(700,46);const kmT=num(s.km),kw=x.measureText('88,888 km').width;x.fillText(kmT,right,nameY);
+      x.textAlign='left';const dy=arr&&since<.4&&s.stop>0?0:(1-f)*14*u,pop=arr&&s.stop>0&&since<.5?1+.13*Math.sin(Math.PI*since/.5):1;
+      x.save();x.translate(pad,nameY+dy);x.scale(pop,pop);x.globalAlpha=mid*(arr?1:.55+.45*f);fit(name,800,78,W-pad*2-kw-24*u);const nw=x.measureText(name).width;x.fillText(name,0,0);
+      if(arr&&s.stop>0){x.fillStyle=col;x.globalAlpha=mid*(1-smooth(1.2,1.8,since));x.fillRect(0,12*u,nw*smooth(.05,.45,since),6*u)}x.restore(); // colour sweep on arrival
+      x.fillStyle=st.fg;x.font=F(500,32);x.globalAlpha=mid*.9;if(!arr)x.fillText(dest.home?'Heading home to':L.A.place===dest.place?'Exploring':verb[L.mode],pad,verbY);x.fillText(sub,pad,subY);
+      // progress: one segment per journey, like stories (a single bar when there are too many)
+      const w=W-pad*2,n=S.legs.length,gap=6*u,seg=n>1&&n<=28&&tall;x.globalAlpha=mid;
+      if(seg){const sw=(w-gap*(n-1))/n;S.legs.forEach((l,i)=>{const e=i+1<n?S.legs[i+1].a:S.bodyEnd,p=clamp((T-l.a)/(e-l.a),0,1);x.globalAlpha=mid*.3;x.fillStyle=st.fg;x.fillRect(pad+i*(sw+gap),bar,sw,6*u);x.globalAlpha=mid;x.fillStyle=tint(o,i);x.fillRect(pad+i*(sw+gap),bar,sw*p,6*u)})}
+      else{const pr=clamp((T-S.intro)/(S.bodyEnd-S.intro),0,1);x.globalAlpha=mid*.3;x.fillRect(pad,bar,w,5*u);x.globalAlpha=mid;x.fillStyle=col;x.fillRect(pad,bar,w*pr,5*u)}
+      x.fillStyle=st.fg;
     }
     const range=S.timed?(()=>{const a=new Date(S.stops[0].t0),b=new Date(S.stops.at(-1).t1),m=d=>d.toLocaleDateString('en-GB',{month:'long',year:'numeric'});return m(a)===m(b)?m(a):a.getFullYear()===b.getFullYear()?a.toLocaleDateString('en-GB',{month:'long'})+' to '+m(b):m(a)+' to '+m(b)})():(o.title||'').includes(S.label)?'':S.label;
     const title=1-smooth(S.intro*.62,S.intro*.85,T);
-    if(title>0){
-      const a=title;x.globalAlpha=a;x.fillStyle=`rgba(${st.sh},.34)`;x.fillRect(0,0,W,H);x.fillStyle=st.fg;x.textAlign='center';
+    if(title>0){ // opening title punches in
+      const a=title,k=1+.1*(1-smooth(0,S.intro*.45,T));x.globalAlpha=a;x.fillStyle=`rgba(${st.sh},.34)`;x.fillRect(0,0,W,H);x.fillStyle=st.fg;x.textAlign='center';
+      x.save();x.translate(W/2,H*.5);x.scale(k,k);x.translate(-W/2,-H*.5);
       const lines=wrap(x,o.title||'My travels',W-pad*2,F(800,tall?118:112)),lh=(tall?120:114)*u;let y=H*.5-(lines.length-1)*lh/2+(1-title)*-40*u;
       for(const t of lines){fit(t,800,tall?118:112,W-pad*2);x.fillText(t,W/2,y);y+=lh}
-      x.font=F(500,40);x.fillText(range,W/2,y-lh*.38);
+      x.font=F(500,40);x.fillText(range,W/2,y-lh*.38);x.restore();
     }
     if(out>0){
-      const st2=S.stats,cells=[[Math.round(st2.km*un).toLocaleString('en-US'),o.miles?'miles':'kilometres'],st2.countries>1&&[st2.countries,'countries'],st2.states>1&&[st2.states,'states'],[st2.places,st2.places===1?'place':'places'],st2.flights&&[st2.flights,st2.flights===1?'flight':'flights'],st2.days>1&&[st2.days.toLocaleString('en-US'),'days']].filter(Boolean).slice(0,tall?4:5);
+      const st2=S.stats,cells=[[st2.km*un,o.miles?'miles':'kilometres'],st2.countries>1&&[st2.countries,'countries'],st2.states>1&&[st2.states,'states'],[st2.places,st2.places===1?'place':'places'],st2.flights&&[st2.flights,st2.flights===1?'flight':'flights'],st2.days>1&&[st2.days,'days']].filter(Boolean).slice(0,tall?4:5);
       x.globalAlpha=out;x.textAlign='center';x.fillStyle=st.fg;
-      const ty=tall?H*.1:pad+50*u;fit(o.title||'My travels',800,70,W-pad*2);x.fillText(o.title||'My travels',W/2,ty);x.font=F(500,32);x.fillText(range,W/2,ty+48*u);
-      const cols=tall&&W<H*.8?2:cells.length,rows=Math.ceil(cells.length/cols),cw=Math.min(330*u,(W-pad*2)/cols),rh=140*u,y0=H-pad-(tall?40*u:0)-(rows-1)*rh-40*u;
-      cells.forEach(([n,t],i)=>{const r=i/cols|0,inr=Math.min(cols,cells.length-r*cols),cx=W/2+((i%cols)-(inr-1)/2)*cw,y=y0+r*rh,f=smooth(S.bodyEnd+.9+i*.16,S.bodyEnd+1.7+i*.16,T);x.globalAlpha=f;fit(String(n),800,74,cw-16*u);x.fillText(n,cx,y+(1-f)*22*u);x.font=F(500,30);x.fillText(t,cx,y+42*u+(1-f)*22*u)});
+      const ty=tall?H*.135:pad+50*u;fit(o.title||'My travels',800,70,W-pad*2);x.fillText(o.title||'My travels',W/2,ty);x.font=F(500,32);x.fillText(range,W/2,ty+48*u);
+      const cols=tall&&W<H*.8?2:cells.length,rows=Math.ceil(cells.length/cols),cw=Math.min(330*u,(W-pad*2)/cols),rh=140*u,y0=tall?ty+170*u:H-pad-(rows-1)*rh-40*u;
+      cells.forEach(([n,t],i)=>{ // numbers count up from zero and land with a little pop
+        const r=i/cols|0,inr=Math.min(cols,cells.length-r*cols),cx=W/2+((i%cols)-(inr-1)/2)*cw,y=y0+r*rh,t0=S.bodyEnd+.9+i*.16,f=smooth(t0,t0+.8,T),c=smooth(t0,t0+1.4,T),e=1-Math.pow(1-c,3);
+        const v=Math.round(n*e).toLocaleString('en-US'),k=1+.12*Math.sin(Math.PI*smooth(t0+1.2,t0+1.7,T));
+        x.globalAlpha=f;x.save();x.translate(cx,y+(1-f)*22*u);x.scale(k,k);fit(Math.round(n).toLocaleString('en-US'),800,74,cw-16*u);x.fillText(v,0,0);x.restore();x.font=F(500,30);x.fillText(t,cx,y+42*u+(1-f)*22*u)});
+      const b0=S.bodyEnd+2.3,ca=T-b0; // confetti in the route colours, once the numbers have landed
+      if(ca>0&&ca<3.2){for(let i=0;i<70;i++){const r1=Math.sin(i*12.9898)*43758.5453%1,r2=Math.sin(i*78.233)*12345.678%1,ang=-Math.PI/2+(Math.abs(r1)-.5)*2.4,sp=(900+Math.abs(r2)*900)*u,
+        px=W/2+Math.cos(ang)*sp*ca,py=H*(tall?.62:.5)+Math.sin(ang)*sp*ca+1400*u*ca*ca;if(py>H+40*u)continue;
+        x.globalAlpha=Math.min(1,(3.2-ca)/.8);x.fillStyle=i%5?MULTI[i%MULTI.length]:'#fff';x.save();x.translate(px,py);x.rotate(ca*(6+i%7)+i);x.fillRect(-7*u,-4*u,14*u,8*u);x.restore()}}
     }
     if(Tiles.used){x.globalAlpha=.75;x.textAlign='right';x.font=F(500,17);x.fillStyle=st.fg;x.fillText(Tiles.used===1?'OpenFreeMap © OpenMapTiles  Data from OpenStreetMap':'Imagery: Esri, Maxar, Earthstar Geographics',W-14*u,H-12*u)}
     x.globalAlpha=1;
