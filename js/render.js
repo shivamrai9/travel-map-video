@@ -100,9 +100,9 @@ class Painter{
     const useImg=st.img&&this.g?.ok,imgA=useImg?1-smooth(4.2,5.2,cam.z):0,flat=useImg?smooth(.6,1.8,cam.z):1;
     if(!limb){x.fillStyle=st.ocean;x.fillRect(0,0,W,H)}else if(imgA<1){x.fillStyle=st.ocean;x.beginPath();x.arc(sx,sy,R,0,7);x.fill()}
     if(imgA>0){x.globalAlpha=imgA<1?imgA:1;x.drawImage(this.g.draw(cam,st.img),0,0);x.globalAlpha=1}
-    const tilesOn=o.streets&&Tiles.ok,plan=tilesOn?Tiles.plan(cam,o):[],cover=plan.reduce((a,p)=>Math.max(a,p.k==='gibs'?0:p.a),0),gibs=plan.some(p=>p.k==='gibs'&&p.a>.9);
+    const tilesOn=o.streets&&Tiles.ok,plan=tilesOn?Tiles.plan(cam,o):[],cover=plan.reduce((a,p)=>Math.max(a,p.k==='photo'?0:p.a),0),photo=plan.some(p=>p.k==='photo'&&p.a>.9);
     const geo=R>m*1.1?GEO.hi:GEO.lo,vr=Math.min(Math.PI/2,Math.asin(Math.min(1,Math.hypot(W,H)*.62/Math.cos(cam.tilt)/R)))+.02;
-    if(flat>0&&!(cover>=1&&Tiles.full)&&!(gibs&&Tiles.full)){
+    if(flat>0&&!(cover>=1&&Tiles.full)&&!(photo&&Tiles.full)){
       x.globalAlpha=useImg?Math.max(flat*(o.style==='night'?.5:.28),1-imgA):1;x.fillStyle=st.land;x.beginPath();for(const r of geo.rings)this.ring(r,cam,sx,sy,vr,true);x.fill('evenodd');
       x.globalAlpha=flat*.6;x.strokeStyle=o.style==='atlas'?'#5da3b5':o.style==='night'?'#3d5f92':'#b9cf98';x.lineWidth=1.6*u;x.beginPath();for(const r of geo.coast)this.ring(r,cam,sx,sy,vr);x.stroke();x.globalAlpha=1;
     }
@@ -253,7 +253,7 @@ class Painter{
       const cols=tall&&W<H*.8?2:cells.length,rows=Math.ceil(cells.length/cols),cw=Math.min(330*u,(W-pad*2)/cols),rh=140*u,y0=H-pad-(tall?40*u:0)-(rows-1)*rh-40*u;
       cells.forEach(([n,t],i)=>{const r=i/cols|0,inr=Math.min(cols,cells.length-r*cols),cx=W/2+((i%cols)-(inr-1)/2)*cw,y=y0+r*rh,f=smooth(S.bodyEnd+.9+i*.16,S.bodyEnd+1.7+i*.16,T);x.globalAlpha=f;fit(String(n),800,74,cw-16*u);x.fillText(n,cx,y+(1-f)*22*u);x.font=F(500,30);x.fillText(t,cx,y+42*u+(1-f)*22*u)});
     }
-    if(Tiles.used){x.globalAlpha=.75;x.textAlign='right';x.font=F(500,17);x.fillStyle=st.fg;x.fillText(Tiles.used===1?'OpenFreeMap © OpenMapTiles  Data from OpenStreetMap':'Imagery: NASA GIBS',W-14*u,H-12*u)}
+    if(Tiles.used){x.globalAlpha=.75;x.textAlign='right';x.font=F(500,17);x.fillStyle=st.fg;x.fillText(Tiles.used===1?'OpenFreeMap © OpenMapTiles  Data from OpenStreetMap':'Imagery: Esri, Maxar, Earthstar Geographics',W-14*u,H-12*u)}
     x.globalAlpha=1;
   }
 }

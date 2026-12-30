@@ -1,7 +1,7 @@
 /* ---------- 3D cars and planes from model files ----------
    Each style is a glTF model in models/, drawn with three.js at the vehicle's heading and the camera's tilt,
    then copied onto the map. Models load only when chosen. rot turns a model so its nose points forward;
-   size scales planes against each other. Credits are shown on the page (index.html) and in README.md. */
+   size scales a model against the others (a bus is longer than a car). Credits are shown on the page (index.html) and in README.md. */
 const MODELS={
   car:{
     wrangler:{file:'wrangler',name:'Wrangler',hint:'Jeep 4x4',rot:180,by:'Anonymous',lic:'CC BY 3.0'},
@@ -10,6 +10,7 @@ const MODELS={
     pickup:{file:'pickup',name:'Pickup',hint:'Mitsubishi L200',rot:180,by:'Muhammad Reyhan',lic:'CC BY 3.0'},
     hatchback:{file:'hatchback',name:'Hatchback',hint:'City car',rot:180,by:'Kay Lousberg',lic:'CC0'},
     taxi:{file:'taxi',name:'Taxi',hint:'Yellow cab',rot:90,by:'Poly by Google',lic:'CC BY 3.0'},
+    bus:{file:'bus',name:'Local bus',hint:'Red state bus',rot:25.8,size:1.5,by:'Poly by Google (recoloured red and cream)',lic:'CC BY 3.0'},
     camaro:{file:'camaro',name:'Camaro',hint:'Muscle car',rot:59,by:'Kris Tong',lic:'CC BY 3.0'},
     gtr:{file:'gtr',name:'Nissan GT-R',hint:'Sports car',rot:180,by:'David Sirera',lic:'CC BY 3.0'},
     concept:{file:'concept',name:'Concept car',hint:'Realistic, 11 MB',rot:180,by:'Eric Chadwick, Darmstadt Graphics Group',lic:'CC BY 4.0'}
@@ -49,7 +50,7 @@ const M3=(()=>{
       const o=g.scene,mid=new THREE.Group();o.rotation.y=(d.rot||0)*Math.PI/180;mid.add(o);mid.updateMatrixWorld(true);
       const box=new THREE.Box3().setFromObject(mid,true),sz=box.getSize(new THREE.Vector3()),ct=box.getCenter(new THREE.Vector3());
       o.position.set(-ct.x,mode==='plane'?-ct.y:-box.min.y,-ct.z); // cars stand on the road, planes pivot at their middle
-      const s=mode==='plane'?72*(d.size||1)/Math.max(sz.x,sz.z):70/Math.max(sz.x,sz.z);mid.scale.setScalar(s);
+      const s=mode==='plane'?72*(d.size||1)/Math.max(sz.x,sz.z):70*(d.size||1)/Math.max(sz.x,sz.z);mid.scale.setScalar(s);
       e.obj=mid;e.r=Math.hypot(sz.x,sz.y,sz.z)*s/2*(mode==='plane'?1:1.15);e.foot=[sz.x*s,sz.z*s];res(e);
     },undefined,err=>{console.warn('Could not load '+d.file,err);e.fail=true;res(null)}));
     return e.p;

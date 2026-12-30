@@ -52,11 +52,12 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 
 ## Privacy
 
-Location files are read on the visitor's device and are not uploaded. With street maps on, OpenFreeMap and NASA receive requests for the map areas shown. The page font comes from Google Fonts. Do not commit your own location export: `.gitignore` blocks the common file names.
+Location files are read on the visitor's device and are not uploaded. With street maps on, OpenFreeMap (street styles) and Esri (satellite style) receive requests for the map areas shown. The page font comes from Google Fonts. Do not commit your own location export: `.gitignore` blocks the common file names.
 
 ## Credits
 
 - Street maps: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Keep this credit on the page and in videos.
+- Satellite photos: Esri World Imagery (Esri, Maxar, Earthstar Geographics), credited in the corner of the video while shown.
 - Borders and coastlines: Natural Earth. Cities: GeoNames, CC BY 4.0. Earth images: NASA, from the three-globe package.
 - 3D models: from [Poly Pizza](https://poly.pizza) (CC BY 3.0 and CC0; each author is listed in `js/models3d.js` and on the page) and the concept car from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) by Eric Chadwick, Darmstadt Graphics Group (CC BY 4.0).
 - Libraries: topojson-client, mp4-muxer, vector-tile, pbf, three.js. Licences are in `vendor/licenses`.

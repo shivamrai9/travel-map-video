@@ -18,16 +18,34 @@ function nearest(lat,lng,r=0){
 }
 const ptAng=(p,q)=>ang(p.v,q.v)*KM;
 
+// Where in a group of points the time was actually spent: the busiest small cell, weighted by how long
+// each point lasted. The plain average drifts towards the roads in and out, or towards a side trip,
+// and then names the wrong town.
+function anchor(c,r){
+  if(c.n<3)return c.v;
+  const g=clamp(r/6,.25,12)/KM,cell=new Map;let best=null;
+  for(const p of c.pts){
+    const lat=Math.asin(clamp(p.v[2],-1,1)),k=Math.round(lat/g)+','+Math.round(Math.atan2(p.v[1],p.v[0])*Math.cos(lat)/g);
+    let e=cell.get(k);if(!e)cell.set(k,e={w:0,s:[0,0,0]});const w=p.dw||1;e.w+=w;for(let i=0;i<3;i++)e.s[i]+=p.v[i]*w;
+    if(!best||e.w>best.w)best=e;
+  }
+  return norm(best.s);
+}
+// Arrival and departure: the first and last time near the spot itself, not the ends of the road in and out
+// (those can be minutes apart with the spots 150 km apart, which looked like a flight)
+function stayTimes(c,r){const k=clamp(r/3,1,30)/KM;let a=null,b=null;for(const p of c.pts)if(ang(p.v,c.v)<=k){a??=p.t;b=p.t}c.t0=a??c.pts[0].t;c.t1=b??c.pts[c.n-1].t}
 function cluster(pts,r,timed){
   const minStay=r<3?25*6e4:r<30?2*36e5:4*36e5,cl=[];let c=null;
   for(const p of pts){
-    if(c&&ang(c.v,p.v)*KM<=r){
+    // the running centre follows the points, so also stay near where the group began: otherwise a dense
+    // GPS track keeps being "near" and a whole drive becomes one place
+    if(c&&ang(c.v,p.v)*KM<=r&&ang(c.seed,p.v)*KM<=r*1.5){
       c.pts.push(p);c.n++;
       const w=1/Math.min(c.n,40);c.v=norm([lerp(c.v[0],p.v[0],w),lerp(c.v[1],p.v[1],w),lerp(c.v[2],p.v[2],w)]);
-    }else cl.push(c={v:p.v,pts:[p],n:1});
+    }else cl.push(c={v:p.v,seed:p.v,pts:[p],n:1});
   }
   cl.forEach((c,i)=>{
-    c.t0=c.pts[0].t;c.t1=c.pts[c.n-1].t;
+    c.v=anchor(c,r);stayTimes(c,r);
     c.name=c.pts.find(p=>p.name)?.name;
     c.stop=i===0||i===cl.length-1||(timed?c.t1-c.t0>=minStay:!!c.name||cl.length<=60);
   });
@@ -43,9 +61,13 @@ function cluster(pts,r,timed){
   const out=[];
   for(const c of cl){
     let k=out.length-1;while(k>=0&&!out[k].stop)k--;
-    if(c.stop&&k>=0&&ang(out[k].v,c.v)*KM<r*1.2&&out.slice(k+1).every(w=>ang(w.v,c.v)*KM<r*2)){out.length=k+1;out[k].t1=c.t1;out[k].name=out[k].name||c.name}
+    if(c.stop&&k>=0&&ang(out[k].v,c.v)*KM<r*1.2&&out.slice(k+1).every(w=>ang(w.v,c.v)*KM<r*2)){
+      const m=out[k];for(const w of out.slice(k+1).concat(c))for(const p of w.pts)m.pts.push(p);
+      out.length=k+1;m.n=m.pts.length;m.name=m.name||c.name;m.joined=true;
+    }
     else out.push(c);
   }
+  for(const c of out)if(c.joined){c.v=anchor(c,r);stayTimes(c,r)}
   return out;
 }
 function extent(pts){
@@ -55,16 +77,32 @@ function extent(pts){
   return{c,a};
 }
 const RADII=[.25,.6,1.5,4,10,25,60,140,300];
+const GROUND_MAX={car:140,train:320,boat:80,walk:25}; // fastest believable average, km/h (high-speed rail for trains)
 function makeStory(data,opt){
   let pts=data.pts;
   if(data.timed){if(opt.from)pts=pts.filter(p=>p.t>=opt.from);if(opt.to)pts=pts.filter(p=>p.t<opt.to)}
   if(pts.length<2)return null;
   const manual=!!data.manual; // places picked by hand: every one is a stop, in the order given
+  // how long each point lasted (until the next one, at most 6 h): used to find where time was spent
+  for(let i=0;i<pts.length;i++)pts[i].dw=data.timed&&pts[i+1]?clamp(pts[i+1].t-pts[i].t,6e4,6*36e5)/6e4:1;
   const max=[6,12,24,45,80][opt.detail-1],ext=extent(pts);
   let cl,r=4;
   if(manual)cl=[];else for(r of RADII){
     if(r*250<ext.a*KM&&r<4)continue; // skip street scale for world-size trips
     cl=cluster(pts,r,data.timed);if(cl.filter(c=>c.stop).length-1<=max)break;
+  }
+  if(!manual){ // back-to-back stops in the same town ("London, then London 2 km away") become one stay
+    const lim=opt.detail>=5?8:40,nm=c=>{if(c.nm===undefined){const lat=Math.asin(clamp(c.v[2],-1,1))/RAD,lng=Math.atan2(c.v[1],c.v[0])/RAD;c.nm=c.name||nearest(lat,lng,r)?.name||null}return c.nm};
+    const out=[];let last=-1;
+    for(const c of cl){
+      const p=out[last];
+      if(c.stop&&p&&nm(c)&&nm(c)===nm(p)&&ang(c.v,p.v)*KM<lim){
+        for(const w of out.splice(last+1).concat(c))for(const q of w.pts)p.pts.push(q);
+        p.n=p.pts.length;p.v=anchor(p,r);stayTimes(p,r);p.nm=undefined;continue;
+      }
+      out.push(c);if(c.stop)last=out.length-1;
+    }
+    cl=out;
   }
   if(cl.filter(c=>c.stop).length-1>max){ // still too many: keep the farthest-apart stops
     const s=cl.filter(c=>c.stop);s.map((c,i)=>[c,i?ang(c.v,s[i-1].v):9]).sort((a,b)=>b[1]-a[1]).slice(max).forEach(([c])=>{if(c!==cl[0]&&c!==cl[cl.length-1])c.stop=false});
@@ -83,11 +121,18 @@ function makeStory(data,opt){
   };
   function addLegs(A,B,ws){
     const line=[{v:A.v,t:A.t1},...ws,{v:B.v,t:B.t0}],fast=[];
+    // Could this whole journey have been made on the ground? Then nothing on it flies, whatever odd jumps the
+    // points make (exports often put a few points out of order). Only a recorded flight overrides this.
+    const legKm=ang(A.v,B.v)*KM,legH=(B.t0-A.t1)/36e5,flown=data.acts.some(x=>x.m==='plane'&&x.a<B.t0&&x.b>A.t1);
+    // (under 300 km a flight is rare, while exports that skip the journey and jump between places are common)
+    const ground=!flown&&(legKm<300||(data.timed&&legH>0&&legKm/legH<80));
     for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i],km=ang(a.v,b.v)*KM,h=Math.max((b.t-a.t)/36e5,.02);
       const act=data.acts.find(x=>x.a<b.t&&x.b>a.t&&Math.min(b.t,x.b)-Math.max(a.t,x.a)>.4*(b.t-a.t));
       totalKm+=km;
-      fast.push(act&&act.m!=='plane'&&km<1500&&km/h<340?false:act?.m==='plane'?km>30:data.timed?(km>60&&km/h>230)||(km>700&&ws.length<12):km>450);
+      // A ground label is believed only at speeds that vehicle can manage door to door. Apps often call a
+      // flight "in passenger vehicle" (1,200 km in 8 h is no car trip).
+      fast.push(ground?false:act&&act.m!=='plane'&&km/h<(GROUND_MAX[act.m]||140)?false:act?.m==='plane'?km>30:data.timed?(km>60&&km/h>230)||(km>400&&km/h>100):km>450);
     }
     const runs=[];for(let i=0;i<fast.length;i++){const L=runs.at(-1);if(L&&L.f===fast[i])L.j=i+1;else runs.push({f:fast[i],i,j:i+1})}
     for(const R of runs)R.km=ang(line[R.i].v,line[R.j].v)*KM;
