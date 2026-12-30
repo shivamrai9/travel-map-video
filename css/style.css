@@ -109,3 +109,7 @@ body:has(.page[open]){overflow:hidden}
 .top,.foot{padding-left:14px;padding-right:14px;gap:8px}.foot{flex-wrap:wrap}.foot .soft{order:-1;flex:1 0 100%;text-align:center}.foot button{flex:1}
 #bbody{padding:10px 14px 24px}.line{flex-wrap:wrap;gap:6px}.line .nm{flex:1 0 calc(100% - 64px)}.line select{flex:1;margin-left:24px;font-size:15px;padding:4px 2px}.line button{min-width:40px}.trip li{padding:10px}.note{padding-left:4px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.photo,.hop,.tile,.fresh{animation:none;transition:none}}
+
+/* your photo at the head of the route */
+.face{display:flex;gap:14px;align-items:center}#faceView{width:88px;height:88px;flex:none;border-radius:50%;background:var(--line);border:3px solid #fff;box-shadow:0 0 0 2px var(--line);touch-action:none;cursor:grab}#faceView.on{box-shadow:0 0 0 2px var(--accDeep)}
+.faceCtl{display:grid;gap:8px;flex:1;min-width:0}.faceCtl .btn,.faceCtl button{width:100%}#faceZoomRow{display:flex;align-items:center;gap:10px}#faceZoomRow[hidden]{display:none}#faceZoomRow input{flex:1}#faceNote{margin:6px 0 0}

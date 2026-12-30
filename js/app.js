@@ -2,15 +2,15 @@
 const $=i=>document.getElementById(i),IMG={};let BIG=[];
 const view=$('view'),state={data:null,S:null,cam:null,T:0,play:false,busy:false};let painter,raf=0,prev=0;
 const SHAPES={'9:16':[9,16],'16:9':[16,9],'1:1':[1,1],'4:5':[4,5]};
-/* Car and plane pickers, built from MODELS in models3d.js, with a picture of each model. The last choice is remembered on this device. */
+/* Car, train and plane pickers, built from MODELS in models3d.js, with a picture of each model. The last choice is remembered on this device. */
 const keep={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
-for(const[mode,box]of[['car','cars'],['plane','planes']]){
+for(const[mode,box]of[['car','cars'],['train','trains'],['plane','planes']]){
   const saved=keep.get('vehicle-'+mode),all=MODELS[mode],first=saved in all?saved:Object.keys(all)[0];
   $(box).innerHTML=Object.entries(all).map(([k,v])=>`<label title="${v.hint}"><input type="radio" name="${mode}" value="${k}"${k===first?' checked':''}><span><img src="models/thumbs/${v.file}.png" alt="" onerror="this.remove()">${v.name}<small>${v.hint}</small></span></label>`).join('');
   M3.load(mode,first);
 }
 $('credits').textContent=Object.values(MODELS).flatMap(Object.values).map(v=>`${v.name} (${v.hint}) by ${v.by}, ${v.lic}`).join('. ')+'. Models from Poly Pizza (poly.pizza) and the Khronos glTF Sample Assets. Drawn with three.js.';
-const opt=()=>({car:pick('car'),plane:pick('plane'),style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
+const opt=()=>({car:pick('car'),train:pick('train'),plane:pick('plane'),face:FACE.c,faceOnly:!!FACE.c&&$('faceOnly').checked,style:pick('style'),color:pick('color'),title:$('title').value.trim(),borders:$('borders').checked,labels:$('labels').checked,streets:$('streets').checked,miles:$('miles').checked});
 const pick=n=>document.querySelector(`input[name=${n}]:checked`).value;
 const size=s=>{const[a,b]=SHAPES[pick('shape')],k=s/Math.min(a,b);return[a*k,b*k].map(n=>Math.round(n/2)*2)};
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
@@ -77,7 +77,7 @@ async function record(){
   const bar=(f,t)=>Studio.at(f,t,S);let done=false,fail=false;
   try{
     try{lock=await navigator.wakeLock?.request('screen')}catch{}
-    bar(0,'Loading the car and plane…');await M3.ready(o); // every frame needs the chosen models
+    bar(0,'Loading the vehicles…');await M3.ready(o); // every frame needs the chosen models
     P=new Painter(cv,W,H);const cam=makeCamera(S,W,H,o.streets&&Tiles.ok),N=Math.floor(S.total*fps),c=await codecFor(W,H,fps,rate);let blob,ext='mp4';
     const paint=async i=>{const T=i/fps,k=cam(T);if(o.streets&&Tiles.ok){await Tiles.ready(k,o)}P.frame(S,k,T,o)};
     if(c){
@@ -137,7 +137,33 @@ $('streets').onchange=$('dive').onchange=()=>{if(state.S)rebuild(false);if(!Tile
 Tiles.redraw=0;setInterval(()=>{if(!state.play&&!state.busy&&state.S&&Tiles.act){draw()}if(state.S&&!state.busy&&$('streets').checked)Tiles.ahead(state.S,state.cam,opt(),state.T)},300);
 for(const e of document.querySelectorAll('[name=shape]'))e.onchange=()=>{if(state.S){reframe();draw()}};
 for(const e of document.querySelectorAll('[name=style],[name=color],#borders,#labels,#miles'))e.onchange=draw;
-for(const e of document.querySelectorAll('[name=car],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw();M3.load(e.name,e.value).then(()=>{if(!state.play)draw()})};$('title').oninput=draw;
+for(const e of document.querySelectorAll('[name=car],[name=train],[name=plane]'))e.onchange=()=>{keep.set('vehicle-'+e.name,e.value);draw();M3.load(e.name,e.value).then(()=>{if(!state.play)draw()})};$('title').oninput=draw;
+/* Your photo: it leads the route in the video. Cropped to a circle here (zoom, and drag to centre). It never leaves
+   the device: a small copy (at most 640 px) and the crop are kept in this browser so it is still there next time. */
+const FACE={src:null,z:1,x:0,y:0,c:null};
+function faceCrop(){
+  const v=$('faceView'),g=v.getContext('2d');g.clearRect(0,0,v.width,v.height);
+  const on=!!FACE.src;for(const id of['faceZoomRow','faceDel','faceOnlyRow'])$(id).hidden=!on;$('faceBtn').textContent=on?'Change photo':'Add your photo';v.classList.toggle('on',on);
+  v.setAttribute('aria-label',on?'Your photo, as it will lead the route':'No photo yet');
+  if(!on){FACE.c=null;draw();return}
+  const im=FACE.src,s=Math.min(im.width,im.height)/FACE.z,mx=(im.width-s)/2,my=(im.height-s)/2;
+  FACE.x=clamp(FACE.x,-1,1);FACE.y=clamp(FACE.y,-1,1);const sx=mx+FACE.x*mx,sy=my+FACE.y*my;
+  const c=FACE.c||document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,sx,sy,s,s,0,0,256,256);FACE.c=c;
+  g.save();g.beginPath();g.arc(v.width/2,v.height/2,v.width/2,0,7);g.clip();g.drawImage(c,0,0,v.width,v.height);g.restore();draw();
+}
+const faceKeep=()=>{if(!FACE.src)return keep.set('face','');try{keep.set('face',JSON.stringify({img:FACE.src.toDataURL('image/jpeg',.86),z:FACE.z,x:FACE.x,y:FACE.y}))}catch{}};
+function faceLoad(url,set){const im=new Image;im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);FACE.src=c;Object.assign(FACE,set||{z:1,x:0,y:0});$('faceZoom').value=FACE.z;$('faceNote').textContent='Your face leads the route in the video. Drag the photo to centre it. It stays on this device.';faceCrop();if(!set)faceKeep();if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
+  im.onerror=()=>{$('faceNote').textContent='That photo could not be opened here. Try a JPG or PNG (iPhone HEIC photos open in Safari, not in every browser).';if(url.startsWith('blob:'))URL.revokeObjectURL(url)};im.src=url}
+$('faceFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)faceLoad(URL.createObjectURL(f))};
+$('faceZoom').oninput=e=>{FACE.z=+e.target.value;faceCrop()};$('faceZoom').onchange=faceKeep;
+$('faceDel').onclick=()=>{FACE.src=null;$('faceOnly').checked=false;faceCrop();faceKeep();$('faceFile').focus()};
+$('faceOnly').onchange=()=>{keep.set('faceOnly',$('faceOnly').checked?'1':'');draw()};$('faceOnly').checked=keep.get('faceOnly')==='1';
+{const v=$('faceView');let d=null;v.onpointerdown=e=>{if(!FACE.src)return;d={x:e.clientX,y:e.clientY,fx:FACE.x,fy:FACE.y};v.setPointerCapture(e.pointerId)};
+ v.onpointermove=e=>{if(!d)return;const r=v.getBoundingClientRect(),im=FACE.src,sq=Math.min(im.width,im.height)/FACE.z,px=sq/r.width,mx=(im.width-sq)/2,my=(im.height-sq)/2; // photo pixels per screen pixel; room to move each way
+   if(mx>0)FACE.x=d.fx-(e.clientX-d.x)*px/mx;if(my>0)FACE.y=d.fy-(e.clientY-d.y)*px/my;faceCrop()};
+ v.onpointerup=v.onpointercancel=()=>{if(d){d=null;faceKeep()}}}
+try{const f=JSON.parse(keep.get('face')||'null');if(f?.img)faceLoad(f.img,{z:f.z||1,x:f.x||0,y:f.y||0})}catch{}
 document.querySelector('form').onsubmit=e=>e.preventDefault();
 $('make').onclick=record;$('stop').onclick=()=>{cancel=true;$('stop').disabled=true;$('say').textContent='Stopping…'};
 /* Keeping the finished video. On iPhone and iPad a download lands in the Files app, not Photos, and a download that

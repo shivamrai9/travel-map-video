@@ -1,4 +1,4 @@
-/* ---------- 3D cars and planes from model files ----------
+/* ---------- 3D cars, trains and planes from model files ----------
    Each style is a glTF model in models/, drawn with three.js at the vehicle's heading and the camera's tilt,
    then copied onto the map. Models load only when chosen. rot turns a model so its nose points forward;
    size scales a model against the others (a bus is longer than a car). Credits are shown on the page (index.html) and in README.md. */
@@ -11,9 +11,15 @@ const MODELS={
     hatchback:{file:'hatchback',name:'Hatchback',hint:'City car',rot:180,by:'Kay Lousberg',lic:'CC0'},
     taxi:{file:'taxi',name:'Taxi',hint:'Yellow cab',rot:90,by:'Poly by Google',lic:'CC BY 3.0'},
     bus:{file:'bus',name:'Local bus',hint:'Red state bus',rot:25.8,size:1.5,by:'Poly by Google (recoloured red and cream)',lic:'CC BY 3.0'},
+    bike:{file:'adventure-bike',name:'Adventure bike',hint:'Himalayan type',rot:180,size:.65,by:'Zsky',lic:'CC BY 3.0'},
     camaro:{file:'camaro',name:'Camaro',hint:'Muscle car',rot:59,by:'Kris Tong',lic:'CC BY 3.0'},
     gtr:{file:'gtr',name:'Nissan GT-R',hint:'Sports car',rot:180,by:'David Sirera',lic:'CC BY 3.0'},
     concept:{file:'concept',name:'Concept car',hint:'Realistic, 11 MB',rot:180,by:'Eric Chadwick, Darmstadt Graphics Group',lic:'CC BY 4.0'}
+  },
+  // Indian Railways look: a red diesel engine (and red coaches with a cream band), joined into one file
+  train:{
+    express:{file:'indian-train',name:'Indian Express',hint:'Red engine and coaches',rot:180,size:3.4,by:'Poly by Google (engine and coaches, recoloured red)',lic:'CC BY 3.0'},
+    engine:{file:'indian-engine',name:'Indian engine',hint:'Red diesel engine',rot:180,size:1.4,by:'Poly by Google (recoloured red)',lic:'CC BY 3.0'}
   },
   plane:{
     airliner:{file:'airliner',name:'Airliner',hint:'Twin jet',rot:180,by:'Poly by Google',lic:'CC BY 3.0'},
@@ -64,5 +70,5 @@ const M3=(()=>{
     cam.left=-h;cam.right=h;cam.top=h;cam.bottom=-h;cam.position.set(0,D*Math.cos(pitch),D*Math.sin(pitch));cam.up.set(0,Math.sin(pitch),-Math.cos(pitch));cam.lookAt(0,0,0);cam.updateProjectionMatrix();
     R.r.render(R.scene,cam);return{c:R.c,w:W};
   }
-  return{init,load,get,draw,ready:o=>Promise.all([load('car',o.car),load('plane',o.plane)])};
+  return{init,load,get,draw,ready:o=>Promise.all([load('car',o.car),load('train',o.train),load('plane',o.plane)])};
 })();

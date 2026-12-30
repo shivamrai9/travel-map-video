@@ -40,7 +40,7 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Supported file formats | `js/parse.js` |
 | Which stops are shown, timing, camera moves | `js/story.js` |
 | Globe, route, vehicles, text in the video | `js/render.js` |
-| Car and plane models to choose from | `js/models3d.js` (files in `models/`) |
+| Car, train and plane models to choose from | `js/models3d.js` (files in `models/`) |
 | States, places and their icons | `js/places.js` |
 | Trip builder steps | `js/builder.js` |
 | Full page shown while a video is made | `js/studio.js` |

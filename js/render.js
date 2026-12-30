@@ -132,7 +132,8 @@ class Painter{
       if(b[0]+w>W-20*u)b[0]=p.x-16*u-w;if(b[0]<10*u||boxes.some(k=>b[0]<k[0]+k[2]+8*u&&k[0]<b[0]+b[2]+8*u&&b[1]<k[1]+k[3]&&k[1]<b[1]+b[3]))continue;
       boxes.push(b);named.add(q.place);x.globalAlpha=smooth(0,.35,T-(i?q.a:S.intro*.7));this.text(q.place,b[0],p.y,st,u);x.globalAlpha=1;
     }
-    if(s.leg!=null)this.vehicle(S.legs[s.leg],s,cam,o,u,tint(o,s.leg));
+    if(s.leg!=null&&!(o.face&&o.faceOnly))this.vehicle(S.legs[s.leg],s,cam,o,u,tint(o,s.leg));
+    if(o.face)this.head(S,s,cam,T,o,u);
     this.hud(S,s,cam,T,o,st,u,out);
     this.moment(S,s,cam,T,u);
   }
@@ -206,6 +207,19 @@ class Painter{
     if(l.mode==='walk'){x.scale(k,k);x.fillStyle='#fff';x.beginPath();x.arc(0,0,21,0,7);x.fill();x.strokeStyle=c;x.lineWidth=5;x.stroke();x.fillStyle='#12202b';x.fill(P)}
     else{x.rotate(t);x.scale(k,k);x.lineWidth=5;x.strokeStyle='rgba(10,20,32,.85)';x.stroke(P);x.fillStyle=fill;x.fill(P);if(D){x.fillStyle='#12202b';x.fill(new Path2D(D))}}
     x.restore();
+  }
+  // Your photo at the head of the route: a round pin in the journey's colour, riding just above the vehicle (or in
+  // its place), resting on each stop while you are there, and on the last one at the end
+  head(S,s,cam,T,o,u){
+    if(T<S.intro*.7)return;const{x}=this,live=s.leg!=null,k0=smooth(S.intro*.7,S.intro,T);
+    const p=live?cam.P(s.v,s.h):cam.P(S.stops[s.stop].v);if(!p.vis)return;
+    const since=T-(live?S.legs[s.leg].a:S.stops[s.stop].a),pop=!live&&s.stop>0&&since<.5?1+.16*Math.sin(Math.PI*since/.5):1;
+    const solo=o.faceOnly,R=(solo?40:42)*u*pop*k0,lift=solo&&live?0:R+(live?50:22)*u,bob=live?Math.sin(T*3.2)*3*u:0,cx=p.x,cy=p.y-lift+bob,col=tint(o,live?s.leg:s.stop-1),ring=R+9*u;
+    x.save();x.globalAlpha=k0;
+    x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(cx+3*u,cy+6*u,ring,ring,0,0,7);x.fill(); // soft shadow
+    if(lift>0){x.fillStyle=col;x.beginPath();x.moveTo(cx-R*.45,cy+R*.75);x.lineTo(cx,cy+ring+14*u);x.lineTo(cx+R*.45,cy+R*.75);x.closePath();x.fill()} // points down at you
+    x.fillStyle=col;x.beginPath();x.arc(cx,cy,ring,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,R+4.5*u,0,7);x.fill();
+    x.beginPath();x.arc(cx,cy,R,0,7);x.clip();x.drawImage(o.face,cx-R,cy-R,R*2,R*2);x.restore();
   }
   moment(S,s,cam,T,u){ // a main character moment: a sunny card and sparkles around the stop
     const q=S.stops[s.stop];if(s.leg!=null||q?.moment==null||T<S.intro||T>S.bodyEnd)return;
