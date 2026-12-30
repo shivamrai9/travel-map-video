@@ -128,6 +128,16 @@ function makeStory(data,opt){
     if(prev){totalKm+=ang(prev.v,s.v)*KM;push(prev,s,[{v:prev.v},{v:s.v}],p.via==='plane',p.via)}stops.push(s);prev=s;
   }
   if(!legs.length)return null;
+  // A journey repeated between the same two places bends a little to one side (then the other), so every trip shows.
+  // Only drawn lines (hand-built trips and flights): a recorded road keeps its real shape.
+  const twice=new Map,id=v=>v.map(n=>n.toFixed(3)).join();
+  for(const l of legs){
+    if(!manual&&l.mode!=='plane')continue;
+    const a=l.A.v,b=l.B.v,w=ang(a,b),key=[id(a),id(b)].sort().join('|'),n=twice.get(key)||0;twice.set(key,n+1);if(!n||w<1e-4)continue;
+    const ax=norm(key.startsWith(id(a))?cross(a,b):cross(b,a)),side=(n%2?1:-1)*Math.ceil(n/2)*.17*w,N=Math.max(48,l.vs.length);
+    l.vs=Array.from({length:N+1},(_,i)=>{const t=i/N,v=slerp(a,b,t),o=side*Math.sin(Math.PI*t);return norm([v[0]+ax[0]*o,v[1]+ax[1]*o,v[2]+ax[2]*o])});
+    l.s=[0];for(let i=1;i<=N;i++)l.s.push(l.s[i-1]+ang(l.vs[i-1],l.vs[i]));l.len=l.s.at(-1)||1e-9;l.d=Math.max(...l.vs.map(v=>ang(a,v)));l.km0=l.d*KM;
+  }
   // ---- timing
   const INTRO=3.4,OUTRO=5.2;let T=0;
   for(const l of legs)l.w=1.25+.55*Math.log10(1+l.km/4)+(l.mode==='plane'?.7:0)+Math.min(.8,l.vs.length/400);

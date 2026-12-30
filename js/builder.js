@@ -1,14 +1,22 @@
 /* ---------- Building a trip by hand, for people without a Timeline file ----------
-   Four steps: states, places, starting point, main character moments. The places come from places.js,
+   Four steps: states, places, starting point, then the route in order (repeat visits, travel modes, main character
+   moments). The places come from places.js,
    and the search box also covers every city in data/cities.txt. The trip is remembered on this device only. */
 (()=>{
-  const YEAR=new Date().getFullYear(),STEPS=['States','Places','Start','Moments'],NOTES=['Core memory','Best sunset','Best food','Solo trip win','With my favourite people','Never felt so alive'];
+  const YEAR=new Date().getFullYear(),STEPS=['States','Places','Start','Route'],NOTES=['Core memory','Best sunset','Best food','Solo trip win','With my favourite people','Never felt so alive'];
   const fresh={step:0,year:YEAR,states:[],abroad:false,picks:[],home:null,back:true,sorted:false,title:''};
-  let D={...fresh},wasPlaying=false;try{D={...fresh,...JSON.parse(keep.get('trip')||'{}')}}catch{}
+  // D.picks is the route in order. A place can be in it more than once (a repeat visit); each visit has its own key k.
+  const uid=()=>Math.random().toString(36).slice(2,10);
+  let D={...fresh},wasPlaying=false,adding=null,armed=false,lastK=null; // adding: which gap has its add-a-stop box open
+  try{D={...fresh,...JSON.parse(keep.get('trip')||'{}')}}catch{}
+  for(const p of D.picks)p.k??=uid();
   const dlg=$('builder'),body=$('bbody'),byCode=Object.fromEntries(STATES.map(s=>[s.code,s]));
   const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),save=()=>keep.set('trip',JSON.stringify(D));
   const land=cc=>{try{return regions?.of(cc)||cc}catch{return cc}},where=p=>p.region||(p.cc==='IN'?'India':land(p.cc));
-  const active=()=>D.picks.filter(p=>p.st?D.states.includes(p.st):p.cc==='IN'||D.abroad),picked=id=>D.picks.some(p=>p.id===id);
+  // Visits back home (hm) stay while that place is still home; others follow the chosen states
+  const active=()=>D.picks.filter(p=>p.hm?D.home?.id===p.id:p.st?D.states.includes(p.st):p.cc==='IN'||D.abroad),picked=id=>D.picks.some(p=>p.id===id);
+  // Repeat visits: every visit after the first, where starting at home counts as the first visit there
+  const places=L=>new Set(L.map(p=>p.id)).size,repeats=L=>L.length-places(L)+(D.home&&L.some(p=>p.id===D.home.id)?1:0),nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
   const title=()=>D.title.trim()||`My ${D.year}`;
 
   /* ----- search ----- */
@@ -29,7 +37,7 @@
     const take=i=>{if(!list[i])return;const p=list[i];inp.value='';inp.oninput();inp.focus();onpick(p)};
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();take(0)}};hits.onclick=e=>{const b=e.target.closest('button');if(b)take(+b.dataset.i)};
   }
-  const slim=({id,name,lat,lng,ic,st,cc,region,extra})=>({id,name,lat,lng,ic,st,cc,region,extra});
+  const slim=({id,name,lat,lng,ic,st,cc,region,extra})=>({id,name,lat,lng,ic,st,cc,region,extra,k:uid()});
 
   /* ----- steps ----- */
   const chip=p=>`<button type="button" class="chip" data-id="${esc(p.id)}" aria-pressed="${picked(p.id)}">${placeIcon(p.ic)}${esc(p.name)}</button>`;
@@ -66,39 +74,63 @@ ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${
 <div class="home">${D.home?`<svg class="pin" aria-hidden="true"><use href="#pin"/></svg><span><b>${esc(D.home.name)}</b><small>Your starting point</small></span><button type="button" id="bclear">Remove</button>`:'<span><b>No starting point yet</b><small>Without one, the film starts at your first place.</small></span>'}</div>
 <div id="bfind"></div><section><h3>Popular home towns</h3><div class="chips">${pop.map(p=>`<button type="button" class="chip" data-home="${p.id}" aria-pressed="${D.home?.id===p.id}">${placeIcon('p')}${p.name}</button>`).join('')}</div></section>
 <label class="chk"><input type="checkbox" id="bret"${D.back?' checked':''}${D.home?'':' disabled'}>Come back home at the end<small>The film finishes where it started.</small></label>`;
-      const set=p=>{D.home=p&&slim(p);D.sorted=false;show(false)};
+      const set=p=>{D.home=p&&slim(p);D.picks=D.picks.filter(x=>!x.hm||x.id===D.home?.id);D.sorted=false;show(false)};
       searchBox($('bfind'),'Search your town or state','Try Lucknow or Kerala',true,set);if($('bclear'))$('bclear').onclick=()=>set(null);
       $('bret').onchange=e=>{D.back=e.target.checked;save()};
       body.onclick=e=>{const b=e.target.closest('[data-home]');if(b&&D.step===2){const p=pop.find(p=>p.id===b.dataset.home);set(D.home?.id===p.id?null:p)}};paint();
     },
     ()=>{
-      if(!D.sorted)order();const L=active(),prev=i=>L[i-1]||D.home;
-      body.innerHTML=`<h2 id="bh" tabindex="-1">Pick your main character moments</h2><p class="soft">Star the places that made your year. They get their own spotlight in the film.</p>
-<ol class="trip">${D.home?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Start</small></li>`:''}${L.map((p,i)=>`<li data-n="${i}" class="${p.note!=null?'star':''}">
-<div class="line"><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}</b><small>${esc(where(p))}</small></span>
+      if(!D.sorted&&!repeats(active()))order();const L=active(),prev=i=>L[i-1]||D.home,next=i=>L[i]||(D.home&&D.back?D.home:null);
+      const seen={};if(D.home)seen[D.home.id]=1;const visit=L.map(p=>seen[p.id]=(seen[p.id]||0)+1);
+      // Places already in the trip, for a repeat visit in one tap. Not the stop just before or after the gap: that would be the same place twice in a row.
+      const known=()=>{const m=new Map;if(D.home)m.set(D.home.id,{...D.home,hm:true});for(const p of L)if(!m.has(p.id))m.set(p.id,p);return[...m.values()]};
+      const gap=i=>{
+        const a=prev(i),b=next(i),open=adding===i,opts=known().filter(p=>!same(p,a)&&!same(p,b));
+        const spot=a&&b?`between ${a.name} and ${b.name}`:a?`after ${a.name}`:b?`before ${b.name}`:'';
+        return`<li class="gap"><button type="button" class="addstop" data-at="${i}" aria-expanded="${open}" aria-label="${open?'Close':'Add a stop'} ${esc(spot)}"><span aria-hidden="true">${open?'×':'+'}</span>${open?'Close':'Add a stop here'}</button></li>`+
+          (open?`<li class="addbox"><h4>Add a stop ${esc(spot)}</h4>${opts.length?`<p class="soft">Been here before? Tap it.</p><div class="chips">${opts.map(p=>`<button type="button" class="chip" data-again="${esc(p.id)}" aria-label="Add ${esc(p.name)} here">${placeIcon(p.ic||'p')}${esc(p.name)}${p.hm?'<small>home</small>':''}</button>`).join('')}</div>`:''}<div id="bfind2"></div></li>`:'');
+      };
+      const row=(p,i)=>`<li data-n="${i}" class="${[p.note!=null?'star':'',visit[i]>1?'repeat':'',p.k===lastK?'fresh':''].join(' ').trim()}">
+<div class="line"><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}${visit[i]>1?` <span class="again">${nth(visit[i])} visit</span>`:''}</b><small>${esc(where(p))}</small></span>
 ${prev(i)&&!same(prev(i),p)?`<select data-do="via" aria-label="How you got to ${esc(p.name)}">${[['','Auto: '+how(prev(i),{...p,via:''})],['car','Car'],['train','Train'],['plane','Plane'],['boat','Boat']].map(([v,t])=>`<option value="${v}"${(p.via||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}
-<button type="button" data-do="up" aria-label="Move ${esc(p.name)} earlier"${i?'':' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move ${esc(p.name)} later"${i<L.length-1?'':' disabled'}>↓</button><button type="button" class="st" data-do="star" aria-pressed="${p.note!=null}" aria-label="Main character moment in ${esc(p.name)}">${p.note!=null?'★':'☆'}</button></div>
-${p.note!=null?`<div class="note"><label><b>What made it special?</b><input type="text" data-do="note" maxlength="40" value="${esc(p.note)}" placeholder="Write a few words, or leave it empty"></label><div class="chips">${NOTES.map(n=>`<button type="button" class="chip" data-do="preset" aria-pressed="${p.note===n}">${n}</button>`).join('')}</div></div>`:''}</li>`).join('')}${D.home&&D.back?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Back home</small></li>`:''}</ol>
-${L.length>2?'<button type="button" id="bsort">Put them in the shortest order</button>':''}
+<button type="button" data-do="up" aria-label="Move ${esc(p.name)} earlier"${i?'':' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move ${esc(p.name)} later"${i<L.length-1?'':' disabled'}>↓</button><button type="button" class="st" data-do="star" aria-pressed="${p.note!=null}" aria-label="Main character moment in ${esc(p.name)}">${p.note!=null?'★':'☆'}</button><button type="button" class="del" data-do="del" aria-label="Remove this visit to ${esc(p.name)}">✕</button></div>
+${p.note!=null?`<div class="note"><label><b>What made it special?</b><input type="text" data-do="note" maxlength="40" value="${esc(p.note)}" placeholder="Write a few words, or leave it empty"></label><div class="chips">${NOTES.map(n=>`<button type="button" class="chip" data-do="preset" aria-pressed="${p.note===n}">${n}</button>`).join('')}</div></div>`:''}</li>`;
+      body.innerHTML=`<h2 id="bh" tabindex="-1">Your route, in order</h2><p class="soft">Been somewhere twice? Tap <b>Add a stop here</b> where it happened. Star the places that made your year.</p>
+<ol class="trip">${D.home?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Start</small></li>`:''}${L.map((p,i)=>gap(i)+row(p,i)).join('')}${gap(L.length)}${D.home&&D.back?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Back home</small></li>`:''}</ol>
+${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${armed?'Sort anyway? Repeat visits will be removed':'Put them in the shortest order'}</button>`:''}
 <label class="ttl"><b>Film title</b><input type="text" id="btitle" maxlength="60" value="${esc(D.title)}" placeholder="My ${D.year}"></label>`;
+      lastK=null;
+      const redraw=()=>{const y=body.scrollTop;show(false);body.scrollTop=y};
       const at=e=>{const li=e.target.closest('li[data-n]');return li?[+li.dataset.n,L[+li.dataset.n],e.target.closest('[data-do]')?.dataset.do]:[]};
-      const again=(n,d)=>{const y=body.scrollTop;show(false);body.scrollTop=y;const q=k=>body.querySelector(`li[data-n="${n}"] [data-do="${k}"]`);const b=q(d);(b&&!b.disabled?b:q('star'))?.focus({preventScroll:true})};
+      const again=(n,d)=>{redraw();const q=k=>body.querySelector(`li[data-n="${n}"] [data-do="${k}"]`);const b=q(d);(b&&!b.disabled?b:q('star'))?.focus({preventScroll:true})};
+      // Put a visit into the open gap, then show it
+      const put=p=>{const n=adding,L2=[...L];L2.splice(n,0,p);D.picks=[...L2,...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;armed=false;lastK=p.k;
+        redraw();const li=body.querySelector(`li[data-n="${n}"]`);li?.scrollIntoView({block:'nearest',behavior:'smooth'});li?.querySelector('[data-do="star"]')?.focus({preventScroll:true})};
       const list=body.querySelector('.trip');
-      list.onclick=e=>{const[i,p,d]=at(e);if(!p)return;
+      if(adding!=null)searchBox($('bfind2'),'Somewhere new?','Search any town or city',false,p=>{if(p.st&&!D.states.includes(p.st))D.states.push(p.st);if(p.cc!=='IN')D.abroad=true;put(slim(p))});
+      list.onclick=e=>{
+        const g=e.target.closest('[data-at]');
+        if(g){const i=+g.dataset.at;adding=adding===i?null:i;armed=false;redraw();(adding==null?body.querySelector(`[data-at="${i}"]`):body.querySelector('.addbox [data-again]')||$('bfind2').querySelector('input'))?.focus({preventScroll:true});body.querySelector('.addbox')?.scrollIntoView({block:'nearest',behavior:'smooth'});return}
+        const a=e.target.closest('[data-again]');if(a){const p=known().find(x=>x.id===a.dataset.again);put({...slim(p),...(p.hm?{hm:true}:{})});return}
+        const[i,p,d]=at(e);if(!p)return;
         if(d==='star'){if(p.note!=null)delete p.note;else p.note='';again(i,'star')}
         else if(d==='preset'){const t=e.target.closest('button').textContent;p.note=p.note===t?'':t;again(i,'note')}
-        else if(d==='up'||d==='down'){const j=i+(d==='up'?-1:1);[L[i],L[j]]=[L[j],L[i]];D.picks=[...L,...D.picks.filter(x=>!L.includes(x))];D.sorted=true;again(j,d)}};
+        else if(d==='up'||d==='down'){const j=i+(d==='up'?-1:1);[L[i],L[j]]=[L[j],L[i]];D.picks=[...L,...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;again(j,d)}
+        else if(d==='del'){D.picks=D.picks.filter(x=>x!==p);adding=null;armed=false;redraw();(body.querySelector(`li[data-n="${Math.min(i,L.length-2)}"] [data-do="del"]`)||body.querySelector('[data-at]'))?.focus({preventScroll:true})}};
+      // Escape closes the add-a-stop box rather than the whole builder
+      list.onkeydown=e=>{if(e.key==='Escape'&&adding!=null){e.preventDefault();const i=adding;adding=null;redraw();body.querySelector(`[data-at="${i}"]`)?.focus({preventScroll:true})}};
       list.oninput=e=>{const[,p,d]=at(e);if(d==='note'){p.note=e.target.value;for(const c of e.target.closest('.note').querySelectorAll('.chip'))c.setAttribute('aria-pressed',c.textContent===p.note);save()}};
       list.onchange=e=>{const[,p,d]=at(e);if(d==='via'){p.via=e.target.value;save()}};
-      if($('bsort'))$('bsort').onclick=()=>{order();show(false);$('bsort').focus()};
+      if($('bsort'))$('bsort').onclick=()=>{if(repeats(L)&&!armed){armed=true;redraw();$('bsort').focus();return}armed=false;adding=null;order();redraw();$('bsort').focus()};
       $('btitle').oninput=e=>{D.title=e.target.value;save()};paint();
     }
   ];
-  // Nearest place next, starting from home, or from the first place picked
+  // Nearest place next, starting from home, or from the first place picked. Keeps one visit per place.
   function order(){
-    const L=active(),rest=[...L],out=[];let c=D.home||rest[0];
+    const L=active(),ids=new Set,rest=L.filter(p=>!p.hm&&!ids.has(p.id)&&ids.add(p.id)),out=[];let c=D.home||rest[0];
+    D.picks=D.picks.filter(p=>!L.includes(p)||rest.includes(p));
     while(rest.length){let b=0,bd=1e9;rest.forEach((p,i)=>{const d=ang(vec(c.lat,c.lng),vec(p.lat,p.lng));if(d<bd){bd=d;b=i}});c=rest.splice(b,1)[0];out.push(c)}
-    D.picks=[...out,...D.picks.filter(p=>!L.includes(p))];D.sorted=false;
+    D.picks=[...out,...D.picks.filter(p=>!out.includes(p))];D.sorted=false;
   }
   function problem(){
     const L=active();
@@ -110,11 +142,12 @@ ${L.length>2?'<button type="button" id="bsort">Put them in the shortest order</b
   function foot(){
     const bad=problem(),L=active(),last=D.step===3,none=D.states.filter(c=>!L.some(p=>p.st===c));
     $('bnext').disabled=!!bad;$('bprev').hidden=!last;$('bprev').disabled=!!bad;$('bback').hidden=!D.step;$('bnext').textContent=last?'Create my video':'Next';
-    const n=D.states.length;$('bhint').textContent=bad||[`${n} ${n===1?'state':'states'}${D.abroad?' and abroad':''}`,`${L.length} ${L.length===1?'place':'places'}${none.length?`. Nothing picked yet in ${none.slice(0,4).join(', ')}${none.length>4?' and more':''}`:''}`,D.home?`Starting from ${D.home.name}`:'',(k=>k?`${k} ${k===1?'moment':'moments'} starred`:'')(L.filter(p=>p.note!=null).length)][D.step];
+    const n=D.states.length,u=places(L),r=repeats(L),k=L.filter(p=>p.note!=null).length,s=(c,w)=>`${c} ${w}${c===1?'':'s'}`;
+    $('bhint').textContent=bad||[`${n} ${n===1?'state':'states'}${D.abroad?' and abroad':''}`,`${s(u,'place')}${none.length?`. Nothing picked yet in ${none.slice(0,4).join(', ')}${none.length>4?' and more':''}`:''}`,D.home?`Starting from ${D.home.name}`:'',[s(L.length,'stop'),r?s(r,'repeat visit'):'',k?`${s(k,'moment')} starred`:''].filter(Boolean).join(', ')][D.step];
     save();
   }
   function show(moved=true){
-    body.onclick=null;VIEWS[D.step]();foot();
+    if(moved){adding=null;armed=false}body.onclick=null;VIEWS[D.step]();foot();
     $('steps').innerHTML=STEPS.map((s,i)=>`<li class="${i<D.step?'past':i===D.step?'now':''}"${i===D.step?' aria-current="step"':''}>${i===D.step?'<svg class="pin" aria-hidden="true"><use href="#pin"/></svg>':''}<span>${s}</span></li>`).join('');
     if(moved){body.scrollTop=0;$('bh').focus({preventScroll:true})}
   }
@@ -141,7 +174,7 @@ ${L.length>2?'<button type="button" id="bsort">Put them in the shortest order</b
     $('bnext').disabled=$('bprev').disabled=true;$('bhint').textContent='Getting the map ready…';
     const ok=await booted;if(!ok){$('bhint').textContent='The map could not load. Refresh the page and try again; your trip is saved.';return}
     wasPlaying=false;$('title').value=title();useData(data());$('sample').hidden=true;$('trip').textContent='Edit my trip';dlg.close();
-    const n=active().length;say(`Your trip is ready: ${n} ${n===1?'place':'places'}${D.home?`, starting from ${D.home.name}`:''}.`);
+    const n=places(active());say(`Your trip is ready: ${n} ${n===1?'place':'places'}${D.home?`, starting from ${D.home.name}`:''}.`);
     if(make)record();else{play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'})}
   }
   $('bnext').onclick=()=>{if(D.step===3)return finish(true);D.step++;show()};$('bback').onclick=()=>{D.step--;show()};$('bprev').onclick=()=>finish(false);$('bclose').onclick=()=>dlg.close();
