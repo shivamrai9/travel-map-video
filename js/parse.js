@@ -31,7 +31,7 @@ function parseAny(name,text,out){
 }
 function newOut(){return{pts:[],acts:[],kinds:new Set}}
 // a point: {t,lat,lng,name?}
-function add(o,p,t,name){if(p)o.pts.push({t,lat:p[0],lng:p[1],name})}
+function add(o,p,t,name,own){if(p)o.pts.push({t,lat:p[0],lng:p[1],name,own})} // own: marked as home or work, so never featured as a place inside a city
 const goodName=s=>typeof s==='string'&&s.trim()&&!/^(unknown|home|work|inferred|searched|aliased|type_)/i.test(s)?s.trim().slice(0,60):undefined;
 
 function parseJSON(d,o){
@@ -41,7 +41,7 @@ function parseJSON(d,o){
     o.kinds.add('Google Timeline');
     for(const s of segs){
       const a=ms(s.startTime),b=ms(s.endTime);
-      if(s.visit){const c=s.visit.topCandidate||{},p=ll(c.placeLocation);if(p){const n=goodName(c.name);add(o,p,a,n);if(b>a)add(o,p,b,n)}}
+      if(s.visit){const c=s.visit.topCandidate||{},p=ll(c.placeLocation);if(p){const n=goodName(c.name),own=/HOME|WORK/i.test(c.semanticType||'')||undefined;add(o,p,a,n,own);if(b>a)add(o,p,b,n,own)}}
       if(s.activity){const c=s.activity;add(o,ll(c.start),a);add(o,ll(c.end),b);const m=modeOf(c.topCandidate?.type);if(m)o.acts.push({a,b,m})}
       if(s.timelinePath)for(const q of s.timelinePath){const t=q.time?ms(q.time):a+(+q.durationMinutesOffsetFromStartTime||0)*6e4;add(o,ll(q.point),t)}
     }
@@ -52,7 +52,7 @@ function parseJSON(d,o){
     for(const x of d.timelineObjects){
       const v=x.placeVisit,g=x.activitySegment,u=(v||g)?.duration||{};
       const a=ms(u.startTimestamp??u.startTimestampMs),b=ms(u.endTimestamp??u.endTimestampMs);
-      if(v){const p=ll(v.location)||(v.centerLatE7!=null?ll({latE7:v.centerLatE7,lngE7:v.centerLngE7}):null),n=goodName(v.location?.name);add(o,p,a,n);if(b>a)add(o,p,b,n)}
+      if(v){const p=ll(v.location)||(v.centerLatE7!=null?ll({latE7:v.centerLatE7,lngE7:v.centerLngE7}):null),n=goodName(v.location?.name),own=/HOME|WORK/i.test(v.location?.semanticType||'')||undefined;add(o,p,a,n,own);if(b>a)add(o,p,b,n,own)}
       if(g){
         add(o,ll(g.startLocation),a);
         const raw=g.simplifiedRawPath?.points,w=raw||g.waypointPath?.waypoints||[];

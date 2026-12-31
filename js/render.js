@@ -106,7 +106,7 @@ class Painter{
       x.globalAlpha=useImg?Math.max(flat*(o.style==='night'?.5:.28),1-imgA):1;x.fillStyle=st.land;x.beginPath();for(const r of geo.rings)this.ring(r,cam,sx,sy,vr,true);x.fill('evenodd');
       x.globalAlpha=flat*.6;x.strokeStyle=o.style==='atlas'?'#5da3b5':o.style==='night'?'#3d5f92':'#b9cf98';x.lineWidth=1.6*u;x.beginPath();for(const r of geo.coast)this.ring(r,cam,sx,sy,vr);x.stroke();x.globalAlpha=1;
     }
-    if(tilesOn)Tiles.draw(x,cam,o);else{Tiles.used=0;Tiles.places=[]}
+    if(tilesOn)Tiles.draw(x,cam,o);else{Tiles.used=0;Tiles.places=[];Tiles.named=false}
     if(o.borders&&cover<.6){x.strokeStyle=st.border;x.lineWidth=(1.1+smooth(0,2,cam.z)*.9)*u;x.globalAlpha=1-cover;x.beginPath();for(const r of geo.lines)this.ring(r,cam,sx,sy,vr);x.stroke();x.globalAlpha=1}
     if(limb&&o.style==='atlas'){const g=x.createRadialGradient(sx-R*.3,sy-R*.35,R*.2,sx,sy,R);g.addColorStop(0,'rgba(255,255,255,.12)');g.addColorStop(.7,'rgba(20,70,90,0)');g.addColorStop(1,'rgba(20,70,90,.28)');x.fillStyle=g;x.beginPath();x.arc(sx,sy,R,0,7);x.fill()}
     const s=stateAt(S,T),intro=T<S.intro,out=smooth(S.bodyEnd+.6,S.bodyEnd+2.2,T);
@@ -286,7 +286,7 @@ class Painter{
         px=W/2+Math.cos(ang)*sp*ca,py=H*(tall?.62:.5)+Math.sin(ang)*sp*ca+1400*u*ca*ca;if(py>H+40*u)continue;
         x.globalAlpha=Math.min(1,(3.2-ca)/.8);x.fillStyle=i%5?MULTI[i%MULTI.length]:'#fff';x.save();x.translate(px,py);x.rotate(ca*(6+i%7)+i);x.fillRect(-7*u,-4*u,14*u,8*u);x.restore()}}
     }
-    if(Tiles.used){x.globalAlpha=.75;x.textAlign='right';x.font=F(500,17);x.fillStyle=st.fg;x.fillText(Tiles.used===1?'OpenFreeMap © OpenMapTiles  Data from OpenStreetMap':'Imagery: Esri, Maxar, Earthstar Geographics',W-14*u,H-12*u)}
+    if(Tiles.used){x.globalAlpha=.75;x.textAlign='right';x.font=F(500,17);x.fillStyle=st.fg;x.fillText(Tiles.used===1?'OpenFreeMap © OpenMapTiles  Data from OpenStreetMap':'Imagery: Esri, Maxar, Earthstar Geographics'+(Tiles.named?'   Names: OpenFreeMap © OpenMapTiles, OpenStreetMap':''),W-14*u,H-12*u)}
     x.globalAlpha=1;
   }
 }

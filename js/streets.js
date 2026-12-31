@@ -5,9 +5,12 @@ globalThis.PAL={
   atlas:{land:'#fbfaf5',town:'#f3f0e8',green:'#d2e8c4',sand:'#f3e8c8',ice:'#eef6f8',water:'#8fcbd9',build:'#e5dfd2',rail:'#b9b9b9',minor:'#ffffff',mid:'#ffffff',major:'#ffe19a',way:'#ffc46b',edge:'#cfc9bb'}
 };
 globalThis.paintTile=(buf,style,z,S,mk)=>{
-  const c=mk(S),x=c.getContext('2d'),C=PAL[style],t=new MVT.VectorTile(new MVT.Pbf(new Uint8Array(buf))),places=[];
-  x.fillStyle=C.land;x.fillRect(0,0,S,S);x.lineJoin='round';x.lineCap='round';
+  const t=new MVT.VectorTile(new MVT.Pbf(new Uint8Array(buf))),places=[];
   const each=(n,f)=>{const l=t.layers[n];if(l)for(let i=0;i<l.length;i++)f(l.feature(i),S/l.extent)};
+  const names=()=>each('place',(q,k)=>{const p=q.properties;if(q.type!==1||!/city|town|village|suburb|quarter|neighbourhood/.test(p.class))return;const g=q.loadGeometry()[0]?.[0],n=p['name:en']||p['name:latin']||p.name;if(g&&n&&g.x>=0&&g.y>=0&&g.x*k<S&&g.y*k<S)places.push({n:String(n),x:g.x*k/S,y:g.y*k/S,c:p.class,r:+p.rank||20})});
+  if(style==='names'){names();return{c:null,places}} // satellite photos only need the area names
+  const c=mk(S),x=c.getContext('2d'),C=PAL[style];
+  x.fillStyle=C.land;x.fillRect(0,0,S,S);x.lineJoin='round';x.lineCap='round';
   const trace=(f,k)=>{for(const r of f.loadGeometry()){r.forEach((p,i)=>i?x.lineTo(p.x*k,p.y*k):x.moveTo(p.x*k,p.y*k));if(f.type===3)x.closePath()}};
   const area=(n,col)=>{const g={};each(n,(f,k)=>{if(f.type!==3)return;const q=col(f.properties);if(q)(g[q]??=[]).push([f,k])});for(const q in g){x.fillStyle=q;x.beginPath();for(const[f,k]of g[q])trace(f,k);x.fill()}};
   area('landcover',p=>({wood:C.green,grass:C.green,farmland:null,sand:C.sand,ice:C.ice,wetland:C.green})[p.class]);
@@ -23,11 +26,11 @@ globalThis.paintTile=(buf,style,z,S,mk)=>{
   const wd=g=>(W[g][0]+(W[g][1]-W[g][0])*f)*u;
   if(z>10)for(const g of['minor','mid','major','way'])go(g,wd(g)+1.6*u,C.edge);
   for(const g of['rail','minor','mid','major','way'])go(g,wd(g),C[g]);
-  each('place',(q,k)=>{const p=q.properties;if(q.type!==1||!/city|town|village|suburb|quarter|neighbourhood/.test(p.class))return;const g=q.loadGeometry()[0]?.[0],n=p['name:en']||p['name:latin']||p.name;if(g&&n&&g.x>=0&&g.y>=0&&g.x*k<S&&g.y*k<S)places.push({n:String(n),x:g.x*k/S,y:g.y*k/S,c:p.class,r:+p.rank||20})});
+  names();
   return{c,places};
 };
 if(typeof document==='undefined')onmessage=async e=>{
   const{id,url,style,z,S}=e.data;
-  try{const r=await fetch(url);if(r.status!==204&&!r.ok)throw Error('HTTP '+r.status);const b=r.status===204?new ArrayBuffer(0):await r.arrayBuffer(),o=paintTile(b,style,z,S,s=>new OffscreenCanvas(s,s)),im=o.c.transferToImageBitmap();postMessage({id,im,places:o.places},[im])}
+  try{const r=await fetch(url);if(r.status!==204&&!r.ok)throw Error('HTTP '+r.status);const b=r.status===204?new ArrayBuffer(0):await r.arrayBuffer(),o=paintTile(b,style,z,S,s=>new OffscreenCanvas(s,s)),im=o.c?o.c.transferToImageBitmap():null;postMessage({id,im,places:o.places},im?[im]:[])}
   catch(x){postMessage({id,err:x.message||'failed'})}
 };

@@ -22,9 +22,18 @@ function rebuild(restart=true){
   const f=state.S?state.T/state.S.total:0;
   const S=makeStory(state.data,{from:localDay($('from').value),to:localDay($('to').value,1),detail:+$('detail').value,dive:$('dive').checked&&$('streets').checked&&Tiles.ok,length:+$('length').value});
   if(!S){say('There are not enough locations between those dates. Widen the range.',true);return false}
-  state.S=S;reframe();state.T=restart?0:f*S.total;
+  state.S=S;nameSites(S);reframe();state.T=restart?0:f*S.total;
   $('sum').textContent=`${S.stops.filter(s=>s.real).length} stops, ${S.legs.length} ${S.legs.length===1?'journey':'journeys'}, ${clock(S.total)} long`;const D=$('dive').checked&&$('streets').checked&&Tiles.ok&&!S.dive;$('dnote').textContent=D?'Too many stops for this length. Show fewer stops or choose a longer video.':'Flies down to the streets of every place you stopped.';
   draw();return true;
+}
+/* Google's phone export has no place names. Stops inside a city get one from the list in places.js or, with street maps on, from the map. */
+function nameSites(S){
+  const todo=S.stops.filter(s=>s.site&&!s.named);
+  const put=(s,n)=>{if(n){s.place=n;s.named=true}};
+  for(const s of todo)put(s,SPOTS.map(p=>[Math.hypot(p.lat-s.lat,(p.lng-s.lng)*Math.cos(s.lat*RAD)),p.name]).filter(([d])=>d<.0035).sort((a,b)=>a[0]-b[0])[0]?.[1]);
+  const count=()=>S.stats.places=new Set(S.stops.filter(s=>s.real&&!s.home).map(s=>s.place).filter(Boolean)).size;count();
+  const rest=$('streets').checked&&Tiles.ok?todo.filter(s=>!s.named):[];
+  S.naming=Promise.all(rest.map(s=>Tiles.spotName(s.lat,s.lng).then(n=>put(s,n),()=>{}))).then(()=>{count();if(rest.length&&state.S===S&&!state.busy&&!state.play)draw()});
 }
 function reframe(){
   const small=Math.min(720,Math.round(Math.min(view.parentElement.clientWidth,900)*Math.min(devicePixelRatio||1,2))),[W,H]=size(Math.max(360,small));
@@ -77,7 +86,7 @@ async function record(){
   const bar=(f,t)=>Studio.at(f,t,S);let done=false,fail=false;
   try{
     try{lock=await navigator.wakeLock?.request('screen')}catch{}
-    bar(0,'Loading the vehicles…');await M3.ready(o); // every frame needs the chosen models
+    bar(0,'Loading the vehicles…');await Promise.all([M3.ready(o),S.naming]); // every frame needs the chosen models
     P=new Painter(cv,W,H);const cam=makeCamera(S,W,H,o.streets&&Tiles.ok),N=Math.floor(S.total*fps),c=await codecFor(W,H,fps,rate);let blob,ext='mp4';
     const paint=async i=>{const T=i/fps,k=cam(T);if(o.streets&&Tiles.ok){await Tiles.ready(k,o)}P.frame(S,k,T,o)};
     if(c){

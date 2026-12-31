@@ -41,7 +41,7 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Which stops are shown, timing, camera moves | `js/story.js` |
 | Globe, route, vehicles, text in the video | `js/render.js` |
 | Car, train and plane models to choose from | `js/models3d.js` (files in `models/`) |
-| States, places and their icons | `js/places.js` |
+| States, places, spots inside cities and their icons | `js/places.js` |
 | Trip builder steps | `js/builder.js` |
 | Full page shown while a video is made | `js/studio.js` |
 | Street map colours and roads | `js/streets.js` |
@@ -50,9 +50,13 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 
 `js/streets-worker.js` runs `streets.js` in the background. `data`, `images` and `vendor` hold map data, Earth images and libraries.
 
+## Places inside a city
+
+A Timeline file shows the places where someone spent 25 minutes or more inside each city, from the middle setting of **Stops shown** upwards. Stops that Google marks as home or work are not featured as places inside a city. Google's phone export has no place names, so they come from `SPOTS` in `js/places.js` or, with street maps on, from the street map.
+
 ## Privacy
 
-Location files are read on the visitor's device and are not uploaded. With street maps on, OpenFreeMap (street styles) and Esri (satellite style) receive requests for the map areas shown. The page font comes from Google Fonts. Do not commit your own location export: `.gitignore` blocks the common file names.
+Location files are read on the visitor's device and are not uploaded. With street maps on, OpenFreeMap (street styles, area names and names of stops) and Esri (satellite photos) receive requests for the map areas shown. The page font comes from Google Fonts. Do not commit your own location export: `.gitignore` blocks the common file names.
 
 ## Credits
 

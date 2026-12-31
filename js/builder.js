@@ -20,7 +20,7 @@
   const title=()=>D.title.trim()||`My ${D.year}`;
 
   /* ----- search ----- */
-  const flat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),LOCAL=[...STATES.flatMap(s=>s.places),...ABROAD];
+  const flat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),LOCAL=[...STATES.flatMap(s=>s.places),...SPOTS,...ABROAD];
   function search(q,states){
     q=flat(q.trim());if(q.length<2)return[];
     const hit=n=>{n=flat(n);return n.startsWith(q)?2:n.includes(' '+q)?1:0},out=[];
@@ -43,6 +43,8 @@
   const chip=p=>`<button type="button" class="chip" data-id="${esc(p.id)}" aria-pressed="${picked(p.id)}">${placeIcon(p.ic)}${esc(p.name)}</button>`;
   // Selected chips take turns between three soft colours
   const paint=()=>{[...body.querySelectorAll('.chips')].forEach(g=>[...g.querySelectorAll('.chip')].forEach((c,i)=>{c.dataset.tone=i%3}))};
+  // Well-known spots inside a city, shown once that city (or one of its spots) is picked
+  const inside=s=>s.places.map(c=>[c,SPOTS.filter(p=>p.city===c.id)]).filter(([c,L])=>L.length&&(picked(c.id)||L.some(p=>picked(p.id)))).map(([c,L])=>`<h4>Inside ${esc(c.name)}</h4><div class="chips">${L.map(chip).join('')}</div>`).join('');
   const VIEWS=[
     ()=>{
       const years=Array.from({length:12},(_,i)=>YEAR-i);if(!years.includes(D.year))D.year=YEAR;
@@ -58,14 +60,15 @@
       const mine=D.picks.filter(p=>p.extra&&(p.cc==='IN'||D.abroad));
       body.innerHTML=`<h2 id="bh" tabindex="-1">Which places did you visit?</h2><p class="soft">Tap the ones you went to. Missing one? Search for it.</p><div id="bfind"></div>
 ${mine.length?`<section><h3>Added by you</h3><div class="chips">${mine.map(chip).join('')}</div></section>`:''}
-${STATES.filter(s=>D.states.includes(s.code)).map(s=>`<section style="--h:${s.hue}"><h3><i>${s.code}</i>${s.name}</h3><div class="chips">${s.places.map(chip).join('')}</div></section>`).join('')}
+${STATES.filter(s=>D.states.includes(s.code)).map(s=>`<section style="--h:${s.hue}"><h3><i>${s.code}</i>${s.name}</h3><div class="chips">${s.places.map(chip).join('')}</div>${inside(s)}</section>`).join('')}
 ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${ABROAD.map(chip).join('')}</div></section>`:'<button type="button" id="babroad">Add places outside India</button>'}`;
-      searchBox($('bfind'),'Search any town or city','Try Hampi, Bir or Lisbon',false,p=>{
+      searchBox($('bfind'),'Search any town, city or famous spot','Try Hampi, India Gate or Lisbon',false,p=>{
         if(p.st&&!D.states.includes(p.st))D.states.push(p.st);if(p.cc!=='IN')D.abroad=true;
         if(!picked(p.id))D.picks.push(slim(p));show(false);$('bfind').querySelector('input').focus()});
       if($('babroad'))$('babroad').onclick=()=>{D.abroad=true;show(false);body.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});body.lastElementChild.querySelector('button').focus({preventScroll:true})};
       body.onclick=e=>{const b=e.target.closest('.chip');if(!b||D.step!==1)return;const id=b.dataset.id,on=!picked(id);
-        if(on)D.picks.push(slim(LOCAL.find(p=>p.id===id)||mine.find(p=>p.id===id)));else D.picks=D.picks.filter(p=>p.id!==id);b.setAttribute('aria-pressed',on);foot()};
+        if(on)D.picks.push(slim(LOCAL.find(p=>p.id===id)||mine.find(p=>p.id===id)));else D.picks=D.picks.filter(p=>p.id!==id);b.setAttribute('aria-pressed',on);
+        if(SPOTS.some(p=>p.city===id||p.id===id)){const y=body.scrollTop;show(false);body.scrollTop=y;[...body.querySelectorAll('.chip')].find(c=>c.dataset.id===id)?.focus({preventScroll:true})}else foot()};
       paint();
     },
     ()=>{
@@ -92,7 +95,7 @@ ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${
       };
       const row=(p,i)=>`<li data-n="${i}" class="${[p.note!=null?'star':'',visit[i]>1?'repeat':'',p.k===lastK?'fresh':''].join(' ').trim()}">
 <div class="line"><span class="grip" aria-hidden="true" title="Drag to move"><svg viewBox="0 0 10 16"><circle cx="2.5" cy="3" r="1.6"/><circle cx="7.5" cy="3" r="1.6"/><circle cx="2.5" cy="8" r="1.6"/><circle cx="7.5" cy="8" r="1.6"/><circle cx="2.5" cy="13" r="1.6"/><circle cx="7.5" cy="13" r="1.6"/></svg></span><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}${visit[i]>1?` <span class="again">${nth(visit[i])} visit</span>`:''}</b><small>${esc(where(p))}</small></span>
-${prev(i)&&!same(prev(i),p)?`<select data-do="via" aria-label="How you got to ${esc(p.name)}">${[['','Auto: '+how(prev(i),{...p,via:''})],['car','Car'],['train','Train'],['plane','Plane'],['boat','Boat']].map(([v,t])=>`<option value="${v}"${(p.via||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}
+${prev(i)&&!same(prev(i),p)?`<select data-do="via" aria-label="How you got to ${esc(p.name)}">${[['','Auto: '+how(prev(i),{...p,via:''})],['car','Car'],['train','Train'],['plane','Plane'],['boat','Boat'],['walk','Walk']].map(([v,t])=>`<option value="${v}"${(p.via||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}
 <button type="button" data-do="up" aria-label="Move ${esc(p.name)} earlier"${i?'':' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move ${esc(p.name)} later"${i<L.length-1?'':' disabled'}>↓</button><button type="button" class="st" data-do="star" aria-pressed="${p.note!=null}" aria-label="Main character moment in ${esc(p.name)}">${p.note!=null?'★':'☆'}</button><button type="button" class="del" data-do="del" aria-label="Remove this visit to ${esc(p.name)}">✕</button></div>
 ${p.note!=null?`<div class="note"><label><b>What made it special?</b><input type="text" data-do="note" maxlength="40" value="${esc(p.note)}" placeholder="Write a few words, or leave it empty"></label><div class="chips">${NOTES.map(n=>`<button type="button" class="chip" data-do="preset" aria-pressed="${p.note===n}">${n}</button>`).join('')}</div></div>`:''}</li>`;
       body.innerHTML=`<h2 id="bh" tabindex="-1">Your route, in order</h2><p class="soft">Been somewhere twice? Tap <b>Add a stop here</b> where it happened. Star the places that made your year.</p>
@@ -183,9 +186,9 @@ ${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${arme
     if(b.via)return b.via;const km=ang(vec(a.lat,a.lng),vec(b.lat,b.lng))*KM,isle=p=>p.st==='AN'||p.st==='LD';
     if(isle(a)&&isle(b)&&a.st===b.st)return'boat';if(isle(a)||isle(b))return'plane';
     if(a.cc!==b.cc&&(ISLES.has(a.cc)||ISLES.has(b.cc))&&km>60)return'plane';
-    return km>450?'plane':'car';
+    return km>450?'plane':km<1.5?'walk':'car';
   }
-  const same=(a,b)=>a&&b&&Math.hypot(a.lat-b.lat,a.lng-b.lng)<.01;
+  const same=(a,b)=>a&&b&&Math.hypot(a.lat-b.lat,a.lng-b.lng)<.0005;
   function route(){
     const R=[];
     const push=p=>{const q=R.at(-1);if(same(q,p)){if(p.note!=null)q.note=p.note;if(q.region==='State'&&q.home)Object.assign(q,{name:p.name,region:p.region});return}R.push({...p})};

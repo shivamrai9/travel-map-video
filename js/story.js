@@ -76,6 +76,57 @@ function extent(pts){
   const c=Math.hypot(...s)<1e-6?pts[0].v:norm(s);let a=0;for(let i=0;i<pts.length;i+=step)a=Math.max(a,ang(c,pts[i].v));
   return{c,a};
 }
+/* Places inside a town. A town is one stop on the map of a whole trip; this finds where time was spent inside it
+   (25 minutes or more, 800 m or more from the main spot and from each other) and turns the best of them into stops
+   of their own, in the order they were visited. Homes and workplaces marked by Google are left out. */
+const SITE={gap:.8,spread:.35,stay:25*6e4};
+function sitesIn(c,pts){
+  const far=(a,b)=>ang(a,b)*KM>=SITE.gap,runs=[];let q=null;
+  for(const p of pts){
+    if(q&&ang(q.v,p.v)*KM<=SITE.spread){q.t1=p.t;q.name=q.name||p.name;q.own=q.own||p.own}
+    else runs.push(q={v:p.v,t0:p.t,t1:p.t,name:p.name,own:p.own});
+  }
+  const len=q=>q.t1-q.t0,own=runs.filter(q=>q.own),out=[],near=runs.filter(q=>!far(q.v,c.v)).sort((a,b)=>len(b)-len(a));
+  for(const q of runs.filter(q=>!q.own&&len(q)>=(q.name?10*6e4:SITE.stay)).sort((a,b)=>Math.min(len(b),4*36e5)-Math.min(len(a),4*36e5)||a.t0-b.t0))
+    if(far(q.v,c.v)&&out.every(o=>far(o.v,q.v))&&own.every(o=>ang(o.v,q.v)*KM>.3))out.push(q);
+  // The main spot is a base (home, hotel, work) when someone slept or worked there. Otherwise it is one of the sights.
+  return{out,main:near[0]&&!near.some(q=>q.own||len(q)>=6*36e5)&&len(near[0])>=SITE.stay?near[0]:null};
+}
+function expandTowns(cl,pts,detail,max){
+  const extra=[0,0,8,14,24][detail-1],towns=cl.filter(c=>c.stop);if(!extra||!towns.length)return cl;
+  // short visits between two stops belong to the nearer one, if it is the same town (within 40 km)
+  const mine=new Map(towns.map(c=>[c,[c.pts]])),loose=new Set;let a=null,wait=[];
+  const give=b=>{for(const w of wait){const d=[a,b].filter(Boolean).map(c=>[ang(c.v,w.v)*KM,c]).sort((p,q)=>p[0]-q[0])[0];if(d&&d[0]<40)mine.get(d[1]).push(w.pts)}wait=[]};
+  for(const c of cl){if(c.stop){give(c);a=c}else{wait.push(c);for(const p of c.pts)loose.add(p)}}give(null);
+  let left=Math.max(max-towns.length,extra);
+  const cap=towns.length<=3?[0,0,14,24,40][detail-1]:[0,0,4,6,10][detail-1],taken=towns.map(c=>c.v);
+  const list=towns.map(c=>{const {out,main}=sitesIn(c,mine.get(c).flat().sort((p,q)=>p.t-q.t));return{c,all:out,main,got:[]}});
+  for(let i=0;i<cap&&left>0;i++)for(const L of list){ // every town gets its best place before any town gets a second one
+    let s;while((s=L.all.shift())&&taken.some(v=>ang(v,s.v)*KM<SITE.gap));
+    if(s&&left>0){L.got.push(s);taken.push(s.v);left--}
+  }
+  if(!list.some(L=>L.got.length))return cl;
+  const stops=[];
+  for(const{c,got,main}of list){
+    if(got.length&&main)got.push({...main,v:c.v});else stops.push({...c,town0:c});
+    for(const s of got)stops.push({v:s.v,pts:[{v:s.v,t:s.t0}],n:1,t0:s.t0,t1:s.t1,name:s.name,stop:true,town:c,town0:c});
+  }
+  stops.sort((p,q)=>p.t0-q.t0||p.t1-q.t1);
+  // back into one list: the stops by time, with the recorded way between them
+  const at=t=>{let a=0,b=pts.length;while(a<b){const m=a+b>>1;pts[m].t<=t?a=m+1:b=m}return a},out=[];
+  stops.forEach((s,i)=>{
+    const p=stops[i-1];
+    // Travel between towns is timed from leaving one to reaching the next, not from the last sight to the first
+    if(p&&p.town0!==s.town0){p.t1=Math.max(p.t1,p.town0.pts.at(-1).t);s.t0=clamp(s.town0.pts[0].t,Math.min(p.t1,s.t0),s.t0)}
+    if(p){
+      p.t1=Math.max(p.t0,Math.min(p.t1,s.t0));
+      const same=p.town0===s.town0,w=same&&s.t0-p.t1>=3*36e5?[]:pts.slice(at(p.t1),at(s.t0-1)).filter(q=>same||loose.has(q));
+      if(w.length)out.push({v:w[0].v,pts:w,n:w.length,t0:w[0].t,t1:w.at(-1).t,stop:false});
+    }
+    out.push(s);
+  });
+  return out;
+}
 const RADII=[.25,.6,1.5,4,10,25,60,140,300];
 const GROUND_MAX={car:140,train:320,boat:80,walk:25}; // fastest believable average, km/h (high-speed rail for trains)
 function makeStory(data,opt){
@@ -92,7 +143,7 @@ function makeStory(data,opt){
     cl=cluster(pts,r,data.timed);if(cl.filter(c=>c.stop).length-1<=max)break;
   }
   if(!manual){ // back-to-back stops in the same town ("London, then London 2 km away") become one stay
-    const lim=opt.detail>=5?8:40,nm=c=>{if(c.nm===undefined){const lat=Math.asin(clamp(c.v[2],-1,1))/RAD,lng=Math.atan2(c.v[1],c.v[0])/RAD;c.nm=c.name||nearest(lat,lng,r)?.name||null}return c.nm};
+    const lim=40,nm=c=>{if(c.nm===undefined){const lat=Math.asin(clamp(c.v[2],-1,1))/RAD,lng=Math.atan2(c.v[1],c.v[0])/RAD;c.nm=c.name||nearest(lat,lng,r)?.name||null}return c.nm};
     const out=[];let last=-1;
     for(const c of cl){
       const p=out[last];
@@ -107,10 +158,13 @@ function makeStory(data,opt){
   if(cl.filter(c=>c.stop).length-1>max){ // still too many: keep the farthest-apart stops
     const s=cl.filter(c=>c.stop);s.map((c,i)=>[c,i?ang(c.v,s[i-1].v):9]).sort((a,b)=>b[1]-a[1]).slice(max).forEach(([c])=>{if(c!==cl[0]&&c!==cl[cl.length-1])c.stop=false});
   }
+  if(!manual&&data.timed)cl=expandTowns(cl,pts,opt.detail,max);
   if(!manual&&cl.length<2){cl=[{v:pts[0].v,pts:[pts[0]],t0:pts[0].t,t1:pts[0].t,stop:1},...pts.slice(1,-1).map(p=>({v:p.v,pts:[p],t0:p.t,t1:p.t})),{v:pts.at(-1).v,pts:[pts.at(-1)],t0:pts.at(-1).t,t1:pts.at(-1).t,stop:1}]}
   const stops=[],legs=[];let way=[],totalKm=0;
   const mkStop=(c,real=true)=>{
     const lat=Math.asin(clamp(c.v[2],-1,1))/RAD,lng=Math.atan2(c.v[1],c.v[0])/RAD,n=nearest(lat,lng,r);
+    if(c.town){const T=nearest(Math.asin(clamp(c.town.v[2],-1,1))/RAD,Math.atan2(c.town.v[1],c.town.v[0])/RAD,r),land=T?regions?.of(T.cc)||T.cc:'',town=c.town.name||T?.name||'';
+      return{v:c.v,lat,lng,t0:c.t0,t1:c.t1,real,place:c.name||town,cc:T?.cc,country:[town,land].filter(Boolean).join(', '),site:true,named:!!c.name}}
     return{v:c.v,lat,lng,t0:c.t0,t1:c.t1,real,place:c.name||n?.name||'',cc:n?.cc,country:n?(regions?.of(n.cc)||n.cc):'',far:!n};
   };
   const modeFor=(a,b,km,h)=>{

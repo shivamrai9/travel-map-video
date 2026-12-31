@@ -58,3 +58,23 @@ const PLACE_ICONS={
   p:'M12 21.500c5-5.500 7-8.700 7-12a7 7 0 0 0-14 0c0 3.300 2 6.500 7 12ZM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5'
 };
 const placeIcon=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${PLACE_ICONS[k]||PLACE_ICONS.p}"/></svg>`;
+
+/* Well-known spots inside big cities: 'STATE:City': "Name,lat,lng,icon;…". They appear in the trip builder once the city
+   is picked, and give names to stops inside a city from a Timeline file. */
+const SPOTS=Object.entries({
+'DL:Delhi':'India Gate,28.6129,77.2295,h;Red Fort,28.6562,77.2410,f;Qutub Minar,28.5245,77.1855,h;Lotus Temple,28.5535,77.2588,t;Humayun’s Tomb,28.5933,77.2507,h;Connaught Place,28.6315,77.2167,c;Chandni Chowk,28.6506,77.2303,c;Hauz Khas,28.5535,77.1945,l;Akshardham,28.6127,77.2773,t;Lodhi Garden,28.5931,77.2197,g;Sarojini Nagar,28.5775,77.1969,c;Dilli Haat,28.5733,77.2075,c',
+'MH:Mumbai':'Gateway of India,18.9220,72.8347,h;Marine Drive,18.9440,72.8230,b;Bandra,19.0544,72.8330,c;Juhu Beach,19.0990,72.8265,b;Siddhivinayak Temple,19.0169,72.8304,t;Haji Ali,18.9827,72.8089,t;CST Station,18.9398,72.8355,h;Powai Lake,19.1270,72.9050,l;Worli Sea Face,19.0090,72.8150,b;Sanjay Gandhi National Park,19.2288,72.9182,w;Elephanta Caves,18.9633,72.9315,h',
+'MH:Pune':'Shaniwar Wada,18.5195,73.8553,f;Aga Khan Palace,18.5524,73.9015,h;Sinhagad Fort,18.3663,73.7559,f;Koregaon Park,18.5362,73.8940,c;FC Road,18.5230,73.8410,c;Dagdusheth Temple,18.5164,73.8561,t',
+'KA:Bengaluru':'Lalbagh,12.9507,77.5848,g;Cubbon Park,12.9763,77.5929,g;Bangalore Palace,12.9988,77.5921,h;Koramangala,12.9352,77.6245,c;Indiranagar,12.9719,77.6412,c;MG Road,12.9756,77.6068,c;Whitefield,12.9698,77.7500,c;ISKCON Temple,13.0098,77.5511,t;Bannerghatta,12.8003,77.5773,w;Nandi Hills,13.3702,77.6835,m',
+'TG:Hyderabad':'Charminar,17.3616,78.4747,h;Golconda Fort,17.3833,78.4011,f;Hussain Sagar,17.4239,78.4738,l;Banjara Hills,17.4126,78.4392,c;HITEC City,17.4435,78.3772,c;Salar Jung Museum,17.3713,78.4804,h;Birla Mandir,17.4062,78.4691,t',
+'TN:Chennai':'Marina Beach,13.0500,80.2824,b;Kapaleeshwarar Temple,13.0337,80.2699,t;T. Nagar,13.0418,80.2341,c;Elliot’s Beach,13.0003,80.2718,b;Fort St. George,13.0797,80.2870,f;Guindy National Park,13.0060,80.2330,w',
+'WB:Kolkata':'Victoria Memorial,22.5448,88.3426,h;Howrah Bridge,22.5851,88.3468,h;Park Street,22.5535,88.3520,c;Dakshineswar Temple,22.6550,88.3575,t;Kalighat Temple,22.5203,88.3423,t;Eco Park,22.6030,88.4670,g;Belur Math,22.6325,88.3560,t;Science City,22.5402,88.3960,c',
+'RJ:Jaipur':'Hawa Mahal,26.9239,75.8267,h;Amber Fort,26.9855,75.8513,f;City Palace,26.9258,75.8237,h;Jal Mahal,26.9535,75.8462,l;Nahargarh Fort,26.9373,75.8155,f;Albert Hall Museum,26.9117,75.8195,h;Patrika Gate,26.8407,75.8000,h',
+'RJ:Udaipur':'Lake Pichola,24.5720,73.6790,l;Sajjangarh,24.5930,73.6390,f;Fateh Sagar Lake,24.6010,73.6740,l;Saheliyon Ki Bari,24.6033,73.6863,g',
+'GJ:Ahmedabad':'Sabarmati Ashram,23.0608,72.5805,h;Riverfront,23.0300,72.5760,l;Kankaria Lake,23.0063,72.6011,l;Adalaj Stepwell,23.1667,72.5802,h;Manek Chowk,23.0237,72.5890,c',
+'UP:Lucknow':'Bara Imambara,26.8690,80.9128,h;Hazratganj,26.8500,80.9460,c;Ambedkar Park,26.8483,80.9750,h;Rumi Darwaza,26.8706,80.9120,h',
+'UP:Varanasi':'Dashashwamedh Ghat,25.3069,83.0104,t;Kashi Vishwanath Temple,25.3109,83.0107,t;Assi Ghat,25.2886,83.0067,t;BHU,25.2677,82.9913,c',
+'UP:Agra':'Taj Mahal,27.1751,78.0421,h;Agra Fort,27.1795,78.0211,f;Mehtab Bagh,27.1800,78.0421,g;Fatehpur Sikri,27.0940,77.6680,h',
+'KL:Kochi':'Fort Kochi,9.9658,76.2421,b;Marine Drive (Kochi),9.9790,76.2760,l;Mattancherry Palace,9.9583,76.2594,h;Cherai Beach,10.1416,76.1783,b;Lulu Mall,10.0271,76.3080,c',
+'PB:Amritsar':'Golden Temple,31.6200,74.8765,t;Jallianwala Bagh,31.6206,74.8801,h;Gobindgarh Fort,31.6277,74.8609,f'
+}).flatMap(([city,s])=>s.split(';').map(r=>{const[n,a,b,ic]=r.split(',');return{id:city+'/'+n,name:n,lat:+a,lng:+b,ic,st:city.slice(0,2),cc:'IN',region:city.slice(3),city}}));

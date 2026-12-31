@@ -26,7 +26,7 @@ const Tiles={
   },
   pump(){
     while(this.act<16&&this.q.length){const t=this.q.pop();this.act++;
-      this.load(t).then(d=>{t.im=d.im;t.places=d.places;t.ready=true;t.bytes=(d.im.width*d.im.height*4)||0;this.bytes+=t.bytes;if(this.m.get(t.id)!==t)this.drop(t);this.live(true)},e=>{t.bad=performance.now();if(t.k!=='photo')this.live(false,e.message)}).finally(()=>{this.act--;t.go();this.pump()})}
+      this.load(t).then(d=>{t.im=d.im;t.places=d.places;t.ready=true;t.bytes=d.im?d.im.width*d.im.height*4||0:2e4;this.bytes+=t.bytes;if(this.m.get(t.id)!==t)this.drop(t);this.live(true)},e=>{t.bad=performance.now();if(t.k!=='photo')this.live(false,e.message)}).finally(()=>{this.act--;t.go();this.pump()})}
     if(this.q.length>90)for(const t of this.q.splice(0,this.q.length-90)){this.m.delete(t.id);t.bad=1;t.go()} // forget what the camera has passed
   },
   drop(t){this.bytes-=t.bytes||0;t.bytes=0;t.im?.close?.();t.im=null},
@@ -56,6 +56,8 @@ const Tiles={
     if(a>0){const b=clamp(Math.floor(zf+.4),6,14),n=b<14?smooth(b+.35,b+.6,zf):0;if(n<1)out.push({k:o.style,z:b,a});if(n>0)out.push({k:o.style,z:b+1,a:a*n})}
     return out;
   },
+  // Area names over satellite photos: read from the street map, one tile level at a time
+  names(cam,o){if(o.style!=='satellite'||!o.labels||cam.z<=5)return 0;const zr=Math.log2(2*Math.PI*cam.R*Math.cos(cam.lat)*1080/cam.m/480);return clamp(Math.floor(zr-.6),10,14)},
   list(cam,z){
     const n=2**z,cx=(Math.atan2(cam.c[1],cam.c[0])/(2*Math.PI)+.5)*n,cy=(.5-Math.log(Math.tan(Math.PI/4+cam.lat/2))/(2*Math.PI))*n,sz=2*Math.PI*cam.R*Math.cos(cam.lat)/n;
     const r=Math.min(8,Math.ceil(Math.hypot(cam.W,cam.H/Math.cos(cam.tilt))/2/sz)+1),o=[];
@@ -69,9 +71,10 @@ const Tiles={
   // A tile that looks small on screen (towards the horizon, or in the small preview) is drawn from a parent
   // 2 or 4 levels up, which covers 16 or 256 of them: far fewer downloads for the same picture
   lod(t,z,k){const s=k==='photo'?230:this.S*.9,lo=k==='photo'?3:6;return t.px<s/16&&z-4>=lo?4:t.px<s/4&&z-2>=lo?2:0},
-  need(cam,o,f){for(const L of this.plan(cam,o))if(L.a>0)for(const t of this.list(cam,L.z)){const u=this.lod(t,L.z,L.k);f(L.k,L.z-u,t.x>>u,t.y>>u)}},
+  need(cam,o,f){for(const L of this.plan(cam,o))if(L.a>0)for(const t of this.list(cam,L.z)){const u=this.lod(t,L.z,L.k);f(L.k,L.z-u,t.x>>u,t.y>>u)}const z=this.names(cam,o);if(z)for(const t of this.list(cam,z)){const u=this.lod(t,z,'names');f('names',z-u,t.x>>u,t.y>>u)}},
   want(cam,o){this.need(cam,o,(k,z,x,y)=>this.get(k,z,x,y))},
-  async ready(cam,o){const w=[];this.need(cam,o,(k,z,x,y)=>{const q=this.get(k,z,x,y);if(!q.ready&&!q.bad)w.push(q.p)});if(w.length)await Promise.race([Promise.all(w),new Promise(r=>setTimeout(r,12000))])},
+  // A long queue forgets its oldest requests (see pump), so ask again until everything this frame needs has arrived
+  async ready(cam,o){const end=performance.now()+12000;for(let i=0;i<5;i++){const w=[];this.need(cam,o,(k,z,x,y)=>{const q=this.get(k,z,x,y);if(!q.ready&&!q.bad)w.push(q.p)});const left=end-performance.now();if(!w.length||left<=0)return;await Promise.race([Promise.all(w),new Promise(r=>setTimeout(r,left))])}},
   url:(z,x,y)=>`https://tiles.openfreemap.org/planet/latest/${z}/${x}/${y}.pbf`,
   photoUrl:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
   /* Look ahead: download the tiles the camera will need over the next seconds into the browser's cache, nearest
@@ -84,7 +87,7 @@ const Tiles={
     for(const u of this.wq)this.wset.delete(u);this.wq=[]; // re-order from the current time
     for(let i=i0;i<=i1;i++){
       // each tile, plus its coarse stand-in 3 levels up (so a late tile shows blurred, never blank)
-      if(!P[i]){const ids=[],u=(k,z,x,y)=>k==='photo'?this.photoUrl(z,x,y):this.url(z,x,y);this.need(cam(i*step),o,(k,z,x,y)=>{if(!this.m.get(k+z+'/'+x+'/'+y+'@'+this.S)?.ready)ids.push(u(k,z,x,y));if(z-3>=3)ids.push(u(k,z-3,x>>3,y>>3))});P[i]=ids}
+      if(!P[i]){const ids=[],u=(k,z,x,y)=>k==='photo'?this.photoUrl(z,x,y):this.url(z,x,y);this.need(cam(i*step),o,(k,z,x,y)=>{if(!this.m.get(k+z+'/'+x+'/'+y+'@'+this.S)?.ready)ids.push(u(k,z,x,y));if(z-3>=3&&k!=='names')ids.push(u(k,z-3,x>>3,y>>3))});P[i]=ids}
       for(const u of P[i])if(!this.wset.has(u)){this.wset.add(u);this.wq.push(u)}
     }
     if(this.wset.size>6000)this.wset.clear();this.wpump();
@@ -93,7 +96,7 @@ const Tiles={
     while(this.wact<12&&this.wq.length){const u=this.wq.shift();this.wact++;fetch(u).then(r=>r.arrayBuffer()).catch(()=>this.wset.delete(u)).finally(()=>{this.wact--;this.wpump()})}
   },
   draw(x,cam,o){
-    this.used=0;this.places=[];this.full=true;if(!this.ok)return;
+    this.used=0;this.named=false;this.places=[];this.full=true;if(!this.ok)return;
     for(const L of this.plan(cam,o)){
       if(L.a<=0)continue;let hit=0;const N=2**L.z;
       // A tile is curved on the globe but drawn as a flat parallelogram, so neighbours leave wedge-shaped gaps.
@@ -118,6 +121,29 @@ const Tiles={
       if(hit)this.used=Math.max(this.used,L.k==='photo'?2:1);
     }
     x.globalAlpha=1;x.setTransform(1,0,0,1,0,0);
+    const z=this.names(cam,o),seen=new Set;
+    if(z)for(const t of this.list(cam,z)){
+      let u=this.lod(t,z,'names'),q=this.get('names',z-u,t.x>>u,t.y>>u);
+      for(let k=u+1;!q.ready&&k<=4&&z-k>=8;k++){const p=this.get('names',z-k,t.x>>k,t.y>>k,false);if(p?.ready){q=p;u=k}} // until it arrives, use one already loaded
+      if(!q.ready||seen.has(q.id))continue;seen.add(q.id);
+      for(const p of q.places)this.places.push(p.v?p:Object.assign(p,{v:tileVec((t.x>>u)+p.x,(t.y>>u)+p.y,2**(z-u))}));
+    }
+    this.named=seen.size>0;
+  },
+  /* What a spot is called: a landmark within 150 m, else the neighbourhood around it. '' when the map has no name. */
+  spots:new Map,
+  async spotName(lat,lng){
+    const v=vec(lat,lng),at=async z=>{
+      const n=2**z,X=Math.floor((lng/360+.5)*n),Y=Math.floor((.5-Math.log(Math.tan(Math.PI/4+lat*RAD/2))/(2*Math.PI))*n),url=this.url(z,X,Y);
+      if(!this.spots.has(url)){const p=(async()=>{const r=await fetch(url,{signal:AbortSignal.timeout?.(9000)});if(!r.ok)throw Error('HTTP '+r.status);
+        const t=new MVT.VectorTile(new MVT.Pbf(new Uint8Array(await r.arrayBuffer()))),out=[];
+        for(const l of['poi','place']){const L=t.layers[l];if(L)for(let i=0;i<L.length;i++){const f=L.feature(i),p=f.properties,k=p.class;
+          const w=l==='poi'?(/^(attraction|museum|monument|castle|stadium|zoo)$/.test(k)&&(p.rank||99)<=20?0:null):({suburb:1,quarter:1,neighbourhood:1.3,village:1.6,town:1.6})[k];if(w==null||f.type!==1)continue;
+          const g=f.loadGeometry()[0]?.[0],nm=p['name:en']||p['name:latin']||p.name;if(g&&nm)out.push({n:String(nm).split(',')[0].trim(),w:w&&/^(pocket|block|sector|phase)\b/i.test(nm)?w*2.5:w,v:tileVec(X+g.x/L.extent,Y+g.y/L.extent,n)})}}
+        return out})();this.spots.set(url,p);p.catch(()=>this.spots.delete(url))}
+      return this.spots.get(url)};
+    const best=(L,poi)=>L.filter(p=>poi?!p.w:p.w).map(p=>[ang(p.v,v)*KM*(p.w||1),p.n]).filter(([d])=>d<(poi?.15:2.6)).sort((a,b)=>a[0]-b[0])[0]?.[1];
+    const L=await at(14);return best(L,true)||best(L)||best(await at(12))||'';
   }
 };
 const tileVec=(a,b,n)=>vec(Math.atan(Math.sinh(Math.PI*(1-2*b/n)))/RAD,a/n*360-180);
