@@ -25,7 +25,7 @@ When you change a file in `js`, `css` or `vendor`, change the `?v=` number on ev
 
 ## Without a location file
 
-**Don’t have a Timeline.json file?** opens a four-step trip builder: states, places, starting point, then main character moments. Places outside India can be added too. The choices are kept in the browser's local storage on that device and are not uploaded.
+**Don’t have a Timeline.json file?** opens a four-step trip builder: states, places, starting point, then main character moments. Places outside India can be added too. Each stop can have a month, or a month and day; the film shows only the dates that were entered. The choices are kept in the browser's local storage on that device and are not uploaded.
 
 ## Files it reads
 

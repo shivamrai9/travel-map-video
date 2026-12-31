@@ -79,6 +79,9 @@ body:has(.page[open]){overflow:hidden}
 .line{display:flex;align-items:center;gap:8px}.line .nm{flex:1}.line .nm b{display:block;font:700 18px/1.2 var(--round)}.line .no{width:26px;text-align:center;font:700 16px var(--round);color:var(--soft)}
 .line select{width:auto;min-height:44px;padding:4px 8px}.line button{min-width:44px;min-height:44px;padding:0}.line .st{font-size:24px;line-height:1}.star .st{background:var(--acc);border-color:var(--accDeep)}
 .note{display:grid;gap:10px;padding:12px 4px 4px 34px}.note .chip{padding:8px 14px}
+/* Route step: optional dates */
+.when{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 0 56px}.when select{width:auto;min-height:40px;font-size:15px;padding:4px 10px;border-radius:99px;color:var(--soft)}.when:has([data-do=day]) select{color:var(--ink);background:#fff0c4;border-color:#e3ab1c}
+.when.bad select{background:#ffe3e0!important;border-color:#e58a80!important}.when span{color:var(--bad);font-size:14px;font-weight:600}#bdate{width:auto;justify-self:start}
 /* Route step: add a stop between any two stops, repeat visits */
 .trip li.gap{background:none;border:0;padding:0;margin:-3px 0;display:flex;justify-content:center}
 .addstop{min-height:38px;padding:4px 16px 4px 12px;gap:6px;border-radius:99px;border-style:dashed;background:transparent;color:var(--blue);font-size:15px}
@@ -120,7 +123,7 @@ body:has(.page[open]){overflow:hidden}
 @media(max-width:900px){main{display:flex;flex-direction:column;gap:20px;padding:20px 14px 48px;min-height:0}aside{display:contents}header,.start{order:-1}.stage{position:static;height:min(72vh,640px);padding:0;flex:none}h1{font-size:31px}}
 @media(max-width:560px){.tiles{grid-template-columns:repeat(4,1fr);gap:8px}.tile{min-height:78px;padding:6px 2px}.tile b{font-size:22px}.tile small{font-size:11px}.wide b{font-size:18px}
 .top,.foot{padding-left:14px;padding-right:14px;gap:8px}.foot{flex-wrap:wrap}.foot .soft{order:-1;flex:1 0 100%;text-align:center}.foot button{flex:1}
-#bbody{padding:10px 14px 24px}.line{flex-wrap:wrap;gap:6px}.line .nm{flex:1 0 calc(100% - 64px)}.line select{flex:1;margin-left:24px;font-size:15px;padding:4px 2px}.line button{min-width:40px}.trip li{padding:10px}.note{padding-left:4px}}
+#bbody{padding:10px 14px 24px}.line{flex-wrap:wrap;gap:6px}.line .nm{flex:1 0 calc(100% - 64px)}.line select{flex:1;margin-left:24px;font-size:15px;padding:4px 2px}.line button{min-width:40px}.when{padding-left:24px}.when select{min-height:44px}.trip li{padding:10px}.note{padding-left:4px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.photo,.hop,.tile,.fresh,.pop,#lglobe *,#lsteps i,#lfill{animation:none;transition:none}}
 
 /* your photo at the head of the route */

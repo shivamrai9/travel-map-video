@@ -249,7 +249,7 @@ class Painter{
       const arr=s.leg==null,q=S.stops[arr?s.stop:s.leg+1],k=arr?s.stop:s.leg,since=T-(arr?q.a:S.legs[s.leg].a),f=smooth(0,.4,since);
       const L=arr?null:S.legs[s.leg],verb={plane:'Flying to',car:'Driving to',train:'By train to',boat:'Sailing to',walk:'On foot to'};
       const dest=q.real?q:S.stops.slice(k+1).find(z=>z.real)||q,col=tint(o,arr?s.stop-1:s.leg);
-      const name=dest.place||(dest.country||'On the way'),sub=arr?[dest.country,S.timed?D(s.t):''].filter(Boolean).join('  ·  '):S.timed?D(s.t):dest.country;
+      const name=dest.place||(dest.country||'On the way'),sub=arr?[dest.country,S.timed?D(s.t):q.when].filter(Boolean).join('  ·  '):S.timed?D(s.t):dest.when||dest.country;
       // tall: progress at the very top, then the card; wide: the card at the bottom, progress under it
       const top=H*.105,base=tall?top+214*u:H-pad,bar=tall?top:base+46*u,nameY=tall?top+150*u:base-34*u,verbY=tall?top+62*u:base-122*u,subY=tall?top+210*u:base+16*u;
       const right=W-pad;x.globalAlpha=mid;x.textAlign='right';x.font=F(700,46);const kmT=num(s.km),kw=x.measureText('88,888 km').width;x.fillText(kmT,right,nameY);
@@ -273,7 +273,7 @@ class Painter{
       x.font=F(500,40);x.fillText(range,W/2,y-lh*.38);x.restore();
     }
     if(out>0){
-      const st2=S.stats,cells=[[st2.km*un,o.miles?'miles':'kilometres'],st2.countries>1&&[st2.countries,'countries'],st2.states>1&&[st2.states,'states'],[st2.places,st2.places===1?'place':'places'],st2.flights&&[st2.flights,st2.flights===1?'flight':'flights'],st2.days>1&&[st2.days,'days']].filter(Boolean).slice(0,tall?4:5);
+      const st2=S.stats,cells=[[st2.km*un,o.miles?'miles':'kilometres'],st2.countries>1&&[st2.countries,'countries'],st2.states>1&&[st2.states,'states'],[st2.places,st2.places===1?'place':'places'],...(f=>S.timed?f:f.reverse())([st2.flights&&[st2.flights,st2.flights===1?'flight':'flights'],st2.days>1&&[st2.days,'days']])].filter(Boolean).slice(0,tall?4:5);
       x.globalAlpha=out;x.textAlign='center';x.fillStyle=st.fg;
       const ty=tall?H*.135:pad+50*u;fit(o.title||'My travels',800,70,W-pad*2);x.fillText(o.title||'My travels',W/2,ty);x.font=F(500,32);x.fillText(range,W/2,ty+48*u);
       const cols=tall&&W<H*.8?2:cells.length,rows=Math.ceil(cells.length/cols),cw=Math.min(330*u,(W-pad*2)/cols),rh=140*u,y0=tall?ty+170*u:H-pad-(rows-1)*rh-40*u;

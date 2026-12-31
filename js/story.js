@@ -223,7 +223,7 @@ function makeStory(data,opt){
     const s=mkStop(c);if(!prev)stops.push(s);else{addLegs(prev,s,way);stops.push(s)}prev=s;way=[];
   }
   if(manual)for(const p of pts){
-    const s={v:p.v,lat:p.lat,lng:p.lng,t0:p.t,t1:p.t,real:true,place:p.name,cc:p.cc,country:p.region||'',state:p.st,home:p.home,moment:p.moment};
+    const s={v:p.v,lat:p.lat,lng:p.lng,t0:p.t,t1:p.t,real:true,place:p.name,cc:p.cc,country:p.region||'',state:p.st,home:p.home,moment:p.moment,when:p.when};
     if(prev){totalKm+=ang(prev.v,s.v)*KM;push(prev,s,[{v:prev.v},{v:s.v}],p.via==='plane',p.via)}stops.push(s);prev=s;
   }
   if(!legs.length)return null;
@@ -248,7 +248,7 @@ function makeStory(data,opt){
   const nat=sum(),body=room(nat),k=body/nat;
   T=INTRO;stops.forEach((s,i)=>{s.a=T;T+=s.w*k;s.b=T;const l=legs[i];if(l){l.a=T;T+=l.w*k;l.b=T}});
   const bodyEnd=T;T+=OUTRO;
-  const real=stops.filter(s=>s.real),seen=manual?real.filter(s=>!s.home):real,days=data.timed?Math.max(1,Math.round((stops.at(-1).t1-stops[0].t0)/864e5)):0;
+  const real=stops.filter(s=>s.real),seen=manual?real.filter(s=>!s.home):real,days=data.timed?Math.max(1,Math.round((stops.at(-1).t1-stops[0].t0)/864e5)):data.days||0;
   return{stops,legs,total:T,dive,intro:INTRO,outro:OUTRO,bodyEnd,ext:extent(stops.concat(legs.flatMap(l=>l.vs.filter((_,i)=>i%8===0).map(v=>({v}))))),timed:data.timed,label:data.label||'',
     stats:{km:totalKm,days,flights:legs.filter(l=>l.mode==='plane').length,states:manual?new Set(seen.map(s=>s.state).filter(Boolean)).size:0,countries:new Set(seen.map(s=>s.cc).filter(Boolean)).size,places:new Set(seen.map(s=>s.place).filter(Boolean)).size}};
 }

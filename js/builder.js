@@ -19,6 +19,14 @@
   const places=L=>new Set(L.map(p=>p.id)).size,repeats=L=>L.length-places(L)+(D.home&&L.some(p=>p.id===D.home.id)?1:0),nth=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
   const title=()=>D.title.trim()||`My ${D.year}`;
 
+  /* ----- dates: optional, a month or a month and day. p.on={m:0 to 12 (12 is January of the next year), d:0 when only the month is known} ----- */
+  const MONTHS=Array.from({length:12},(_,m)=>new Date(2024,m,1).toLocaleDateString('en-GB',{month:'long'}));
+  const daysIn=m=>new Date(D.year,m+1,0).getDate(),day=p=>Math.min(p.on.d,daysIn(p.on.m)),from=p=>+new Date(D.year,p.on.m,day(p)||1),until=p=>+new Date(D.year,p.on.m,day(p)||daysIn(p.on.m));
+  const dated=L=>L.filter(p=>p.on),clash=L=>{const s=new Set;let q=null;for(const p of dated(L)){if(q&&from(q)>until(p))s.add(p);else q=p}return s}; // stops dated before the one they follow
+  // Date order. A stop without a date stays with the dated stop it follows.
+  function byDate(L){const G=[[]];for(const p of L)p.on?G.push([p]):G.at(-1).push(p);const first=G.shift();return[...first,...G.sort((a,b)=>from(a[0])-from(b[0])).flat()]}
+  const when=(p,i,bad)=>`<div class="when${bad?' bad':''}"><select data-do="mon" aria-label="Month you were in ${esc(p.name)}"><option value="">Add a date</option>${[...MONTHS,`January ${D.year+1}`].map((t,m)=>`<option value="${m}"${p.on?.m===m?' selected':''}>${t}</option>`).join('')}</select>${p.on?`<select data-do="day" aria-label="Day you were in ${esc(p.name)}"><option value="0">Any day</option>${Array.from({length:daysIn(p.on.m)},(_,d)=>`<option${day(p)===d+1?' selected':''}>${d+1}</option>`).join('')}</select>`:''}${bad?'<span>Earlier than the stop before</span>':''}</div>`;
+
   /* ----- search ----- */
   const flat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),LOCAL=[...STATES.flatMap(s=>s.places),...SPOTS,...ABROAD];
   function search(q,states){
@@ -83,8 +91,8 @@ ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${
       body.onclick=e=>{const b=e.target.closest('[data-home]');if(b&&D.step===2){const p=pop.find(p=>p.id===b.dataset.home);set(D.home?.id===p.id?null:p)}};paint();
     },
     ()=>{
-      if(!D.sorted&&!repeats(active()))order();const L=active(),prev=i=>L[i-1]||D.home,next=i=>L[i]||(D.home&&D.back?D.home:null);
-      const seen={};if(D.home)seen[D.home.id]=1;const visit=L.map(p=>seen[p.id]=(seen[p.id]||0)+1);
+      if(!D.sorted&&!repeats(active())&&!dated(active()).length)order();const L=active(),prev=i=>L[i-1]||D.home,next=i=>L[i]||(D.home&&D.back?D.home:null);
+      const late=clash(L),nDated=dated(L).length,seen={};if(D.home)seen[D.home.id]=1;const visit=L.map(p=>seen[p.id]=(seen[p.id]||0)+1);
       // Places already in the trip, for a repeat visit in one tap. Not the stop just before or after the gap: that would be the same place twice in a row.
       const known=()=>{const m=new Map;if(D.home)m.set(D.home.id,{...D.home,hm:true});for(const p of L)if(!m.has(p.id))m.set(p.id,p);return[...m.values()]};
       const gap=i=>{
@@ -97,10 +105,12 @@ ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${
 <div class="line"><span class="grip" aria-hidden="true" title="Drag to move"><svg viewBox="0 0 10 16"><circle cx="2.5" cy="3" r="1.6"/><circle cx="7.5" cy="3" r="1.6"/><circle cx="2.5" cy="8" r="1.6"/><circle cx="7.5" cy="8" r="1.6"/><circle cx="2.5" cy="13" r="1.6"/><circle cx="7.5" cy="13" r="1.6"/></svg></span><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}${visit[i]>1?` <span class="again">${nth(visit[i])} visit</span>`:''}</b><small>${esc(where(p))}</small></span>
 ${prev(i)&&!same(prev(i),p)?`<select data-do="via" aria-label="How you got to ${esc(p.name)}">${[['','Auto: '+how(prev(i),{...p,via:''})],['car','Car'],['train','Train'],['plane','Plane'],['boat','Boat'],['walk','Walk']].map(([v,t])=>`<option value="${v}"${(p.via||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}
 <button type="button" data-do="up" aria-label="Move ${esc(p.name)} earlier"${i?'':' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move ${esc(p.name)} later"${i<L.length-1?'':' disabled'}>↓</button><button type="button" class="st" data-do="star" aria-pressed="${p.note!=null}" aria-label="Main character moment in ${esc(p.name)}">${p.note!=null?'★':'☆'}</button><button type="button" class="del" data-do="del" aria-label="Remove this visit to ${esc(p.name)}">✕</button></div>
+${when(p,i,late.has(p))}
 ${p.note!=null?`<div class="note"><label><b>What made it special?</b><input type="text" data-do="note" maxlength="40" value="${esc(p.note)}" placeholder="Write a few words, or leave it empty"></label><div class="chips">${NOTES.map(n=>`<button type="button" class="chip" data-do="preset" aria-pressed="${p.note===n}">${n}</button>`).join('')}</div></div>`:''}</li>`;
-      body.innerHTML=`<h2 id="bh" tabindex="-1">Your route, in order</h2><p class="soft">Been somewhere twice? Tap <b>Add a stop here</b> where it happened. Star the places that made your year.</p>
+      body.innerHTML=`<h2 id="bh" tabindex="-1">Your route, in order</h2><p class="soft">Been somewhere twice? Tap <b>Add a stop here</b> where it happened. Star the places that made your year. Dates are optional.</p>
 <ol class="trip">${D.home?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Start</small></li>`:''}${L.map((p,i)=>gap(i)+row(p,i)).join('')}${gap(L.length)}${D.home&&D.back?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Back home</small></li>`:''}</ol>
-${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${armed?'Sort anyway? Repeat visits will be removed':'Put them in the shortest order'}</button>`:''}
+${late.size?'<button type="button" id="bdate" class="main">Put them in date order</button>':''}
+${L.length>2&&nDated<2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${armed?'Sort anyway? Repeat visits will be removed':'Put them in the shortest order'}</button>`:''}
 <label class="ttl"><b>Film title</b><input type="text" id="btitle" maxlength="60" value="${esc(D.title)}" placeholder="My ${D.year}"></label>`;
       lastK=null;
       const redraw=()=>{const y=body.scrollTop;show(false);body.scrollTop=y};
@@ -149,7 +159,10 @@ ${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${arme
       // Escape closes the add-a-stop box rather than the whole builder
       list.onkeydown=e=>{if(e.key==='Escape'&&adding!=null){e.preventDefault();const i=adding;adding=null;redraw();body.querySelector(`[data-at="${i}"]`)?.focus({preventScroll:true})}};
       list.oninput=e=>{const[,p,d]=at(e);if(d==='note'){p.note=e.target.value;for(const c of e.target.closest('.note').querySelectorAll('.chip'))c.setAttribute('aria-pressed',c.textContent===p.note);save()}};
-      list.onchange=e=>{const[,p,d]=at(e);if(d==='via'){p.via=e.target.value;save()}};
+      list.onchange=e=>{const[,p,d]=at(e);if(d==='via'){p.via=e.target.value;save()}
+        else if(d==='mon'){const i=at(e)[0],v=e.target.value;if(v==='')delete p.on;else p.on={m:+v,d:Math.min(p.on?.d||0,daysIn(+v))};D.sorted=true;again(i,'mon')}
+        else if(d==='day'){const i=at(e)[0];p.on.d=+e.target.value;D.sorted=true;again(i,'day')}};
+      if($('bdate'))$('bdate').onclick=()=>{D.picks=[...byDate(L),...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;redraw();$('bh').focus({preventScroll:true});say2('Your stops are now in date order')};
       if($('bsort'))$('bsort').onclick=()=>{if(repeats(L)&&!armed){armed=true;redraw();$('bsort').focus();return}armed=false;adding=null;order();redraw();$('bsort').focus()};
       $('btitle').oninput=e=>{D.title=e.target.value;save()};paint();
     }
@@ -175,6 +188,7 @@ ${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${arme
     $('bhint').textContent=bad||[`${n} ${n===1?'state':'states'}${D.abroad?' and abroad':''}`,`${s(u,'place')}${none.length?`. Nothing picked yet in ${none.slice(0,4).join(', ')}${none.length>4?' and more':''}`:''}`,D.home?`Starting from ${D.home.name}`:'',[s(L.length,'stop'),r?s(r,'repeat visit'):'',k?`${s(k,'moment')} starred`:''].filter(Boolean).join(', ')][D.step];
     save();
   }
+  const say2=t=>{$('bhint').textContent=t};
   function show(moved=true){
     if(moved){adding=null;armed=false}body.onclick=null;VIEWS[D.step]();foot();
     $('steps').innerHTML=STEPS.map((s,i)=>`<li class="${i<D.step?'past':i===D.step?'now':''}"${i===D.step?' aria-current="step"':''}>${i===D.step?'<svg class="pin" aria-hidden="true"><use href="#pin"/></svg>':''}<span>${s}</span></li>`).join('');
@@ -191,13 +205,18 @@ ${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${arme
   const same=(a,b)=>a&&b&&Math.hypot(a.lat-b.lat,a.lng-b.lng)<.0005;
   function route(){
     const R=[];
-    const push=p=>{const q=R.at(-1);if(same(q,p)){if(p.note!=null)q.note=p.note;if(q.region==='State'&&q.home)Object.assign(q,{name:p.name,region:p.region});return}R.push({...p})};
+    const push=p=>{const q=R.at(-1);if(same(q,p)){if(p.note!=null)q.note=p.note;q.on??=p.on;if(q.region==='State'&&q.home)Object.assign(q,{name:p.name,region:p.region});return}R.push({...p})};
     if(D.home)push({...D.home,home:true,via:''});active().forEach(push);if(D.home&&D.back&&R.length>1)push({...D.home,home:true,via:''});
     return R;
   }
   function data(){
-    const R=route();
-    return{manual:true,timed:false,label:String(D.year),acts:[],kinds:new Set(['your places']),pts:R.map((p,i)=>({t:i*36e5,lat:p.lat,lng:p.lng,v:vec(p.lat,p.lng),name:p.name,cc:p.cc,st:p.st,region:(p.home&&p.region==='State')||where(p)===p.name?(p.cc==='IN'?'India':''):where(p),home:!!p.home,moment:p.note,via:i?how(R[i-1],p):''}))};
+    const R=route(),V=R.filter(p=>!p.home),all=V.length>0&&V.every(p=>p.on),month=(t,y=true)=>new Date(t).toLocaleDateString('en-GB',y?{month:'long',year:'numeric'}:{month:'long'});
+    // The title card shows the months, and the last card the days, only when every place has a date
+    let label=String(D.year),days=0;
+    if(all){const a=Math.min(...V.map(from)),b=Math.max(...V.map(until)),x=month(a),y=month(b);label=x===y?x:`${month(a,new Date(a).getFullYear()!==new Date(b).getFullYear())} to ${y}`;
+      if(V.every(day)){const n=Math.round((b-a)/864e5)+1;if(n<=60)days=n}} // longer than that is several trips, not one
+    const on=p=>p.on?new Date(from(p)).toLocaleDateString('en-GB',day(p)?{day:'numeric',month:'short',year:'numeric'}:{month:'long',year:'numeric'}):'';
+    return{manual:true,timed:false,label,days,acts:[],kinds:new Set(['your places']),pts:R.map((p,i)=>({t:i*36e5,lat:p.lat,lng:p.lng,v:vec(p.lat,p.lng),name:p.name,cc:p.cc,st:p.st,region:(p.home&&p.region==='State')||where(p)===p.name?(p.cc==='IN'?'India':''):where(p),home:!!p.home,moment:p.note,when:on(p),via:i?how(R[i-1],p):''}))};
   }
   async function finish(make){
     $('bnext').disabled=$('bprev').disabled=true;$('bhint').textContent='Getting the map ready…';
