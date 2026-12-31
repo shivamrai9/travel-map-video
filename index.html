@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Travel map video maker</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Baloo+2:wght@600;700&family=Nunito:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="css/style.css?v=20261231e"><meta name="theme-color" content="#eef6fb"></head><body>
+<link rel="stylesheet" href="css/style.css?v=20261231f"><meta name="theme-color" content="#eef6fb"></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pin" viewBox="0 0 48 58"><path d="M24 56C36 42 44 33 44 22A20 20 0 0 0 4 22C4 33 12 42 24 56Z" fill="#ffcf4d" stroke="#22384a" stroke-width="3" stroke-linejoin="round"/><circle cx="17" cy="21" r="2.600" fill="#22384a"/><circle cx="31" cy="21" r="2.600" fill="#22384a"/><path d="M18.500 27.500c2.500 3.600 8.500 3.600 11 0" fill="none" stroke="#22384a" stroke-width="3" stroke-linecap="round"/><circle cx="12.500" cy="26.500" r="2.400" fill="#f79a8f"/><circle cx="35.500" cy="26.500" r="2.400" fill="#f79a8f"/></symbol></svg>
 <main>
 <section class="stage" aria-label="Preview"><div class="fit"><canvas id="view" width="405" height="720" role="img" aria-label="Animated map of the journey"></canvas><span id="sample">Sample trip</span><span id="boot">Loading the globe…</span></div>
@@ -52,6 +52,14 @@
 <div id="bbody"></div>
 <div class="foot"><button id="bback" type="button">Back</button><span id="bhint" class="soft" role="status"></span><button id="bprev" type="button">Preview first</button><button id="bnext" class="main" type="button">Next</button></div>
 </div></dialog>
+<dialog id="loader" class="page" aria-labelledby="lh"><div class="wrap mid"><div class="load">
+<h2 id="lh">Getting your trip ready</h2>
+<svg id="lglobe" viewBox="0 0 220 220" aria-hidden="true"><defs><clipPath id="lclip"><circle cx="110" cy="110" r="66"/></clipPath></defs><circle cx="110" cy="110" r="66" fill="#a9d6ee"/><g clip-path="url(#lclip)"><g transform="translate(40 12)" fill="#b7dba4"><g class="land"><path d="M10 72c10-16 34-20 44-8s-2 20 4 32-16 28-28 18S2 88 10 72ZM74 112c8-6 22-4 24 6s-10 22-18 20-14-20-6-26ZM104 60c14-10 38-6 42 6s-14 14-12 24-18 10-24 0-16-22-6-30Z"/><g transform="translate(160)"><path d="M10 72c10-16 34-20 44-8s-2 20 4 32-16 28-28 18S2 88 10 72ZM74 112c8-6 22-4 24 6s-10 22-18 20-14-20-6-26ZM104 60c14-10 38-6 42 6s-14 14-12 24-18 10-24 0-16-22-6-30Z"/></g><g transform="translate(320)"><path d="M10 72c10-16 34-20 44-8s-2 20 4 32-16 28-28 18S2 88 10 72ZM74 112c8-6 22-4 24 6s-10 22-18 20-14-20-6-26ZM104 60c14-10 38-6 42 6s-14 14-12 24-18 10-24 0-16-22-6-30Z"/></g></g></g></g><circle cx="110" cy="110" r="66" fill="none" stroke="#22384a" stroke-width="3"/><circle cx="110" cy="110" r="92" fill="none" stroke="#b9d2e1" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/><g class="orbit"><use href="#pin" x="93" y="-22" width="34" height="42"/></g></svg>
+<div id="lfact"></div>
+<ol id="lsteps"></ol>
+<div class="meter" aria-hidden="true"><div id="lfill"></div></div><progress id="lbar" class="vh" max="1" value="0" aria-label="Getting the trip ready"></progress>
+<button id="lskip" type="button" hidden>Play now</button>
+</div></div></dialog>
 <dialog id="studio" class="page" aria-labelledby="sh"><div class="wrap mid">
 <div id="work"><h2 id="sh">Making your travel film</h2>
 <div class="photo"><canvas id="reel" width="270" height="480" aria-hidden="true"></canvas></div>
@@ -60,20 +68,21 @@
 <button id="stop" type="button">Cancel</button><p class="soft">Keep this page open until it finishes.</p></div>
 <div id="result" hidden><h2>Your travel film is ready</h2><video id="film" controls playsinline loop></video><p class="soft" id="meta"></p><a class="btn main" id="save">Download video</a><button id="share" type="button">Share or save to photos</button><p class="soft" id="savetip" hidden></p><button id="sback" type="button">Back to editing</button></div>
 </div></dialog>
-<script src="vendor/topojson-client.min.js?v=20261231e"></script>
-<script src="vendor/mp4-muxer.js?v=20261231e"></script>
-<script src="vendor/mvt.js?v=20261231e"></script>
-<script src="js/streets.js?v=20261231e"></script>
-<script src="js/parse.js?v=20261231e"></script>
-<script src="js/story.js?v=20261231e"></script>
-<script src="js/tiles.js?v=20261231e"></script>
-<script src="vendor/three.min.js?v=20261231e"></script>
-<script src="vendor/GLTFLoader.js?v=20261231e"></script>
-<script src="vendor/RoomEnvironment.js?v=20261231e"></script>
-<script src="js/places.js?v=20261231e"></script>
-<script src="js/render.js?v=20261231e"></script>
-<script src="js/models3d.js?v=20261231e"></script>
-<script src="js/app.js?v=20261231e"></script>
-<script src="js/studio.js?v=20261231e"></script>
-<script src="js/builder.js?v=20261231e"></script>
+<script src="vendor/topojson-client.min.js?v=20261231f"></script>
+<script src="vendor/mp4-muxer.js?v=20261231f"></script>
+<script src="vendor/mvt.js?v=20261231f"></script>
+<script src="js/streets.js?v=20261231f"></script>
+<script src="js/parse.js?v=20261231f"></script>
+<script src="js/story.js?v=20261231f"></script>
+<script src="js/tiles.js?v=20261231f"></script>
+<script src="vendor/three.min.js?v=20261231f"></script>
+<script src="vendor/GLTFLoader.js?v=20261231f"></script>
+<script src="vendor/RoomEnvironment.js?v=20261231f"></script>
+<script src="js/places.js?v=20261231f"></script>
+<script src="js/render.js?v=20261231f"></script>
+<script src="js/models3d.js?v=20261231f"></script>
+<script src="js/app.js?v=20261231f"></script>
+<script src="js/studio.js?v=20261231f"></script>
+<script src="js/loader.js?v=20261231f"></script>
+<script src="js/builder.js?v=20261231f"></script>
 </body></html>

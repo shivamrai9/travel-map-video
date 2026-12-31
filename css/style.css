@@ -103,13 +103,25 @@ body:has(.page[open]){overflow:hidden}
 .hop{animation:hop .7s ease-in-out infinite alternate}
 #pct{font:700 44px/1 var(--round);font-variant-numeric:tabular-nums}#say{font:600 20px/1.3 var(--round);min-height:1.3em}#prog{min-height:1.5em}
 #result video{width:min(100%,calc(58dvh*var(--ar,.5625)));aspect-ratio:var(--ar,.5625);border-radius:18px;display:block;background:var(--line)}#result .btn,#result button{width:min(100%,340px)}
+/* loading page after a file is chosen */
+.load{min-height:100%;width:min(100%,520px);margin:auto;padding:24px 20px;display:grid;gap:18px;align-content:center;justify-items:center;text-align:center}
+#lglobe{width:min(210px,30dvh);overflow:visible}#lglobe .orbit{transform-origin:110px 110px;animation:orbit 5s linear infinite}#lglobe .land{animation:drift 9s linear infinite}
+#lfact{min-height:74px;display:grid;gap:2px;align-content:center}#lfact b{font:700 clamp(24px,5vw,32px)/1.15 var(--round);text-wrap:balance}#lfact span{color:var(--soft);font-size:17px}
+.pop{animation:pop .45s ease-out}
+#lsteps{list-style:none;margin:0;padding:16px 18px;width:100%;background:var(--card);border-radius:20px;display:grid;gap:11px;text-align:left}
+#lsteps li{display:flex;align-items:center;gap:10px;color:var(--soft)}#lsteps span{flex:none;font:600 17px/1.2 var(--round)}#lsteps small{flex:1;text-align:right;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+#lsteps i{width:20px;height:20px;flex:none;border-radius:50%;border:3px solid var(--line)}#lsteps .now,#lsteps .did{color:var(--ink)}
+#lsteps .now i{border-color:var(--accDeep);border-right-color:transparent;animation:spin .9s linear infinite}
+#lsteps .did i{border:0;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m5.5 10.5 3 3 6-6.5' fill='none' stroke='%2322384a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.meter{width:100%;height:10px;border-radius:99px;background:#fff;overflow:hidden}#lfill{height:100%;border-radius:99px;background:var(--accDeep);transform:scaleX(0);transform-origin:left;transition:transform .35s ease-out}
+@keyframes orbit{to{transform:rotate(360deg)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes drift{to{transform:translateX(-160px)}}@keyframes pop{from{opacity:0;transform:translateY(8px)}}
 @keyframes hop{to{transform:translateY(-7px)}}@keyframes sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2deg)}}
 
 @media(max-width:900px){main{display:flex;flex-direction:column;gap:20px;padding:20px 14px 48px;min-height:0}aside{display:contents}header,.start{order:-1}.stage{position:static;height:min(72vh,640px);padding:0;flex:none}h1{font-size:31px}}
 @media(max-width:560px){.tiles{grid-template-columns:repeat(4,1fr);gap:8px}.tile{min-height:78px;padding:6px 2px}.tile b{font-size:22px}.tile small{font-size:11px}.wide b{font-size:18px}
 .top,.foot{padding-left:14px;padding-right:14px;gap:8px}.foot{flex-wrap:wrap}.foot .soft{order:-1;flex:1 0 100%;text-align:center}.foot button{flex:1}
 #bbody{padding:10px 14px 24px}.line{flex-wrap:wrap;gap:6px}.line .nm{flex:1 0 calc(100% - 64px)}.line select{flex:1;margin-left:24px;font-size:15px;padding:4px 2px}.line button{min-width:40px}.trip li{padding:10px}.note{padding-left:4px}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.photo,.hop,.tile,.fresh{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.photo,.hop,.tile,.fresh,.pop,#lglobe *,#lsteps i,#lfill{animation:none;transition:none}}
 
 /* your photo at the head of the route */
 .face{display:flex;gap:14px;align-items:center}#faceView{width:88px;height:88px;flex:none;border-radius:50%;background:var(--line);border:3px solid #fff;box-shadow:0 0 0 2px var(--line);touch-action:none;cursor:grab}#faceView.on{box-shadow:0 0 0 2px var(--accDeep)}

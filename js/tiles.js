@@ -80,8 +80,8 @@ const Tiles={
   /* Look ahead: download the tiles the camera will need over the next seconds into the browser's cache, nearest
      in time first, so drawing them later is quick. Only the raw tiles are kept, by the browser, not pictures. */
   wq:[],wset:new Set,wact:0,wplan:null,
-  ahead(S,cam,o,T,secs=12){
-    if(!this.ok||!o.streets)return;
+  ahead(S,cam,o,T,secs=this.lead){
+    if(this.hold||!this.ok||!o.streets)return;
     const key=S.total+'|'+o.style+'|'+cam(0).W+'x'+cam(0).H;if(this.wplan?.key!==key||this.wplan.S!==S)this.wplan={key,S,at:[]};
     const P=this.wplan.at,step=.2,i0=Math.floor(T/step),i1=Math.min(Math.ceil((T+secs)/step),Math.floor(S.total/step));
     for(const u of this.wq)this.wset.delete(u);this.wq=[]; // re-order from the current time
@@ -91,6 +91,25 @@ const Tiles={
       for(const u of P[i])if(!this.wset.has(u)){this.wset.add(u);this.wq.push(u)}
     }
     if(this.wset.size>6000)this.wset.clear();this.wpump();
+  },
+  /* Before the preview first plays: fetch the start of the film, and as much more as this connection needs so the
+     rest can keep arriving faster than it is shown. Never waits more than `max` ms. */
+  hold:false,lead:12,
+  async preload(S,cam,o,{tick,stop,max=25000}){
+    this.hold=true;for(const u of this.wq)this.wset.delete(u);this.wq=[];
+    try{
+      const urls=[],seen=new Set,step=.2;let must=0;
+      for(let T=0,i=0;T<S.total&&!stop();T+=step,i++){
+        this.need(cam(T),o,(k,z,x,y)=>{const u=k==='photo'?this.photoUrl(z,x,y):this.url(z,x,y);if(!seen.has(u)){seen.add(u);urls.push(u)}});
+        if(T<8)must=urls.length;if(i%30===29)await new Promise(r=>setTimeout(r));
+      }
+      const t0=performance.now();let next=0,done=0,net=0; // net: really downloaded, not already in the browser's cache, so it shows the connection's speed
+      const enough=()=>{const t=(performance.now()-t0)/1000,rate=net<20?1e9:net/Math.max(t,.5),need=Math.min(urls.length,Math.max(must,urls.length-rate*S.total/1.3));tick(need?Math.min(1,done/need):1);return done>=need};
+      const run=async()=>{while(next<urls.length&&!stop()&&performance.now()-t0<max){
+        const u=urls[next++];if(!this.wset.has(u)){const a=performance.now();try{const r=await fetch(u,{signal:AbortSignal.timeout?.(8000)});await r.arrayBuffer();this.wset.add(u);if(performance.now()-a>25)net++}catch{}}
+        done++;if(enough())break}};
+      await Promise.race([Promise.all(Array.from({length:12},run)),new Promise(r=>{const c=setInterval(()=>{if(stop()||performance.now()-t0>max){clearInterval(c);r()}},100);setTimeout(()=>clearInterval(c),max+1000)})]);
+    }finally{this.hold=false;this.lead=24}
   },
   wpump(){
     while(this.wact<12&&this.wq.length){const u=this.wq.shift();this.wact++;fetch(u).then(r=>r.arrayBuffer()).catch(()=>this.wset.delete(u)).finally(()=>{this.wact--;this.wpump()})}

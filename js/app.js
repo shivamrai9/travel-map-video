@@ -55,17 +55,18 @@ function play(on){
   state.play=on;cancelAnimationFrame(raf);$('play').textContent=on?'Pause':'Play';if(on){prev=performance.now();raf=requestAnimationFrame(tick)}
 }
 async function take(files){
-  if(!files.length||state.busy)return;play(false);say('Reading…');
+  if(!files.length||state.busy||Loader.busy)return;play(false);say('');
   try{
-    const d=await readFiles([...files],say);useData(d);
+    await Loader.open();const d=await readFiles([...files],Loader.say);if(!useData(d)){Loader.close();return}
+    await Loader.prepare(d,`${d.pts.length.toLocaleString('en-US')} locations`);Loader.close();
     say(`Loaded ${d.pts.length.toLocaleString('en-US')} locations from ${[...d.kinds].join(', ')||'your file'}.${d.timed?'':' No dates were found, so the points play in file order.'}`);
     $('sample').hidden=true;$('trip').textContent=NOFILE;play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'});
-  }catch(e){say(e.message||'That file could not be read.',true)}
+  }catch(e){Loader.close();say(e.message||'That file could not be read.',true);$('msg').scrollIntoView({block:'nearest'})}
 }
 function useData(d){
   state.data=d;$('dates').hidden=!d.timed;$('stopsRow').hidden=!!d.manual;$('from').value=$('to').value='';
   if(d.timed){$('from').min=$('to').min=iso(d.pts[0].t);$('from').max=$('to').max=iso(d.pts.at(-1).t);$('from').value=$('from').min;$('to').value=$('to').max;}
-  $('detail').value=3;$('length').value='0';rebuild();
+  $('detail').value=3;$('length').value='0';return rebuild();
 }
 /* ---------- Video: every frame is rendered and encoded, so the file is smooth on any phone ---------- */
 const breathe=()=>new Promise(r=>{const c=new MessageChannel;c.port1.onmessage=()=>r();c.port2.postMessage(0)});

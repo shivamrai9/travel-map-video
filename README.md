@@ -43,6 +43,7 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Car, train and plane models to choose from | `js/models3d.js` (files in `models/`) |
 | States, places, spots inside cities and their icons | `js/places.js` |
 | Trip builder steps | `js/builder.js` |
+| Loading page shown after a file is chosen | `js/loader.js` |
 | Full page shown while a video is made | `js/studio.js` |
 | Street map colours and roads | `js/streets.js` |
 | Street map service | `js/tiles.js` |

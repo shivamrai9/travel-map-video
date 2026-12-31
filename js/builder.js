@@ -202,9 +202,9 @@ ${L.length>2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${arme
   async function finish(make){
     $('bnext').disabled=$('bprev').disabled=true;$('bhint').textContent='Getting the map ready…';
     const ok=await booted;if(!ok){$('bhint').textContent='The map could not load. Refresh the page and try again; your trip is saved.';return}
-    wasPlaying=false;$('title').value=title();useData(data());$('sample').hidden=true;$('trip').textContent='Edit my trip';dlg.close();
+    wasPlaying=false;$('title').value=title();const d=data();useData(d);$('sample').hidden=true;$('trip').textContent='Edit my trip';dlg.close();
     const n=places(active());say(`Your trip is ready: ${n} ${n===1?'place':'places'}${D.home?`, starting from ${D.home.name}`:''}.`);
-    if(make)record();else{play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'})}
+    if(make)record();else{await Loader.open('Reading your choices');try{await Loader.prepare(d,`${n} ${n===1?'place':'places'}`)}finally{Loader.close()}play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'})}
   }
   $('bnext').onclick=()=>{if(D.step===3)return finish(true);D.step++;show()};$('bback').onclick=()=>{D.step--;show()};$('bprev').onclick=()=>finish(false);$('bclose').onclick=()=>dlg.close();
   $('trip').onclick=()=>{if(state.busy)return;wasPlaying=state.play;play(false);dlg.showModal();show()};
