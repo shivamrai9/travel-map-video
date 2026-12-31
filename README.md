@@ -25,7 +25,7 @@ When you change a file in `js`, `css` or `vendor`, change the `?v=` number on ev
 
 ## Without a location file
 
-**Don’t have a Timeline.json file?** opens a four-step trip builder: states, places, starting point, then main character moments. Places outside India can be added too. Each stop can have a month, or a month and day; the film shows only the dates that were entered. The choices are kept in the browser's local storage on that device and are not uploaded.
+**Don’t have a Timeline.json file?** opens a four-step trip builder: states, places, starting point, then main character moments. Places outside India can be added too. Each stop can have a month, or a month and day; the film shows only the dates that were entered. Each stop can also have up to two photos, shown as small round pins on the map that stay on the route. The choices and photos are kept in the browser's own storage on that device and are not uploaded.
 
 ## Files it reads
 
@@ -43,6 +43,7 @@ Google Timeline JSON (Android and iPhone), Google Takeout ZIP, Apple Health ZIP,
 | Car, train and plane models to choose from | `js/models3d.js` (files in `models/`) |
 | States, places, spots inside cities and their icons | `js/places.js` |
 | Trip builder steps | `js/builder.js` |
+| Storing the photos added to stops | `js/photos.js` |
 | Loading page shown after a file is chosen | `js/loader.js` |
 | Full page shown while a video is made | `js/studio.js` |
 | Street map colours and roads | `js/streets.js` |

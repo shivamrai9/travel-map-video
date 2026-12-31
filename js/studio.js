@@ -9,7 +9,7 @@ const Studio=(()=>{
     const T=f*S.total;if(T<S.intro)return'Spinning the globe…';if(T>S.bodyEnd)return'Adding up your journey…';
     const s=stateAt(S,T);
     if(s.leg!=null){const l=S.legs[s.leg],b=l.B;if(b.home)return'Heading back home…';return b.place?`${{plane:'Flying',train:'Riding the train',boat:'Sailing',walk:'Walking'}[l.mode]||'Driving'} to ${b.place}…`:'On the road…'}
-    const q=S.stops[s.stop];return q.moment!=null?`Saving your main character moment in ${q.place}…`:q.place?`Looking around ${q.place}…`:'Looking around…';
+    const q=S.stops[s.stop];return q.moment!=null?`Saving your main character moment in ${q.place}…`:q.pics?`Adding your photos from ${q.place}…`:q.place?`Looking around ${q.place}…`:'Looking around…';
   }
   return{
     open(S){

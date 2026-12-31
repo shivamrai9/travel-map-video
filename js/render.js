@@ -79,6 +79,7 @@ void main(){
   free(){this.g?.getExtension('WEBGL_lose_context')?.loseContext()}
 }
 
+const rounds=new WeakMap,round=im=>{let c=rounds.get(im);if(!c){c=document.createElement('canvas');c.width=c.height=256;const s=Math.min(im.width,im.height),g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);rounds.set(im,c)}return c}; // the middle of a photo, small enough to draw quickly
 const seenPlace=new Map; // one object per suburb, so its label can fade in and out
 function placeOf(p){const k=p.n+Math.round(p.v[0]*3e3)+','+Math.round(p.v[1]*3e3);let c=seenPlace.get(k);if(!c)seenPlace.set(k,c={name:p.n,v:p.v,pop:({city:5e4,town:2e4,suburb:9e3,village:6e3,quarter:4e3}[p.c]||2e3)/p.r});return c}
 class Painter{
@@ -124,12 +125,13 @@ class Painter{
       if(age<1.5){const f=age/1.5;x.globalAlpha=(1-f)*.8;x.strokeStyle=c;x.lineWidth=4*u;x.beginPath();x.ellipse(p.x,p.y,(8+70*f)*u,(8+70*f)*u*Math.cos(cam.tilt),0,0,7);x.stroke();x.globalAlpha=1}
       x.fillStyle='#fff';x.beginPath();x.arc(p.x,p.y,r+3*u,0,7);x.fill();x.fillStyle=c;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill();
     });
+    const pins=this.photos(S,s,cam,T,o,u,seen);for(const k of pins.values())if(k.on>.5)boxes.push([k.x-k.r,k.y-k.r,k.r*2,k.r*2]);
     // stop names: newest first, skipped when they would collide
     x.textBaseline='middle';x.textAlign='left';const named=new Set;
     for(let i=Math.min(seen,S.stops.length-1);i>=0;i--){
       const q=S.stops[i];if(!q.real||!q.place||named.has(q.place)||(intro&&T<S.intro*.7))continue;const p=cam.P(q.v);if(!p.vis||p.x<0||p.x>W||p.y<0||p.y>H)continue;
-      const cur=i===seen&&!out,fs=(cur?34:25)*u;x.font=`600 ${fs}px Archivo,system-ui,sans-serif`;const w=x.measureText(q.place).width,b=[p.x+16*u,p.y-fs*.62,w,fs*1.24];
-      if(b[0]+w>W-20*u)b[0]=p.x-16*u-w;if(b[0]<10*u||boxes.some(k=>b[0]<k[0]+k[2]+8*u&&k[0]<b[0]+b[2]+8*u&&b[1]<k[1]+k[3]&&k[1]<b[1]+b[3]))continue;
+      const cur=i===seen&&!out,fs=(cur?34:25)*u;x.font=`600 ${fs}px Archivo,system-ui,sans-serif`;const w=x.measureText(q.place).width,pin=pins.get(i),gap=d=>pin?.on>.5?Math.max(16*u,(pin.x-p.x)*d+pin.r+18*u):16*u,b=[p.x+gap(1),p.y-fs*.62,w,fs*1.24];
+      if(b[0]+w>W-20*u)b[0]=p.x-gap(-1)-w;if(b[0]<10*u||boxes.some(k=>b[0]<k[0]+k[2]+8*u&&k[0]<b[0]+b[2]+8*u&&b[1]<k[1]+k[3]&&k[1]<b[1]+b[3]))continue;
       boxes.push(b);named.add(q.place);x.globalAlpha=smooth(0,.35,T-(i?q.a:S.intro*.7));this.text(q.place,b[0],p.y,st,u);x.globalAlpha=1;
     }
     if(s.leg!=null&&!(o.face&&o.faceOnly))this.vehicle(S.legs[s.leg],s,cam,o,u,tint(o,s.leg));
@@ -228,10 +230,28 @@ class Painter{
     for(let i=0;i<14;i++){const t=i*2.4+a*.25,e=1-Math.pow(1-clamp(a/.9,0,1),3),d=(60+(i*53%90))*u*(.3+e);x.globalAlpha=f*(.55+.45*Math.sin(a*5+i*1.7));x.fillStyle=i%3?'#ffd25e':'#fff';star(p.x+Math.cos(t)*d,p.y+Math.sin(t)*d,(9+i*7%11)*u)}
     const cap=q.moment.trim(),F=(w,z)=>`${w} ${z*u}px Archivo,system-ui,sans-serif`,max=Math.min(W*.8,860*u),lines=cap?wrap(x,cap,max-90*u,F(800,58)).slice(0,3):[];
     x.font=F(800,58);let w=Math.max(0,...lines.map(l=>x.measureText(l).width));const head='Main character moment';x.font=F(600,33);w=Math.min(max,Math.max(w,x.measureText(head).width+48*u)+90*u);
-    const h=(lines.length?96+lines.length*66:84)*u,y0=H*(H>W?.56:.07),k=a<.5?.86+.14*smooth(.1,.5,a)+.05*Math.sin(Math.PI*clamp((a-.1)/.4,0,1)):1;
+    const h=(lines.length?96+lines.length*66:84)*u,y0=H*(H>W?.56:.07)+(q.pics&&H>W?26*u:0),k=a<.5?.86+.14*smooth(.1,.5,a)+.05*Math.sin(Math.PI*clamp((a-.1)/.4,0,1)):1;
     x.save();x.globalAlpha=f;x.translate(W/2,y0+h/2);x.scale(k,k);x.fillStyle='rgba(20,34,46,.22)';x.beginPath();x.roundRect(-w/2,-h/2+8*u,w,h,36*u);x.fill();x.fillStyle='#ffd25e';x.beginPath();x.roundRect(-w/2,-h/2,w,h,36*u);x.fill();
     x.fillStyle='#22384a';x.textBaseline='middle';x.textAlign='left';x.font=F(600,33);const hw=x.measureText(head).width+48*u,hy=-h/2+44*u;star(-hw/2+16*u,hy,19*u);x.fillText(head,-hw/2+48*u,hy);
     x.textAlign='center';lines.forEach((l,i)=>{x.font=F(800,58);const m=x.measureText(l).width;if(m>w-60*u)x.font=F(800,58*(w-60*u)/m);x.fillText(l,0,hy+(66+i*66)*u)});x.restore();x.globalAlpha=1;
+  }
+  // The visitor's own photos: small round pins on the map. Larger while the film is at that stop, then they stay on the route.
+  // Newest first, and an older one fades out where it would be covered. Returns the pins shown, by stop number.
+  photos(S,s,cam,T,o,u,seen){
+    const{x}=this,pins=new Map,intro=T<S.intro;
+    for(let i=Math.min(seen,S.stops.length-1);i>=0;i--){
+      const q=S.stops[i];if(!q.pics||intro)continue;const p=cam.P(q.v);if(!p.vis)continue;
+      const t=T-Math.max(q.a,S.intro)-.2,f=smooth(0,.4,t);if(f<=0)continue;
+      const here=1-smooth(q.b,q.b+.6,T),r=(42+26*here)*u*(f+.14*Math.sin(Math.PI*f)),px=p.x-(o.face?here*(r+42*u):0),y=p.y; // beside your face while it stands here
+      let on=1;for(const k of pins.values())on=Math.min(on,smooth(.45,.8,Math.hypot(k.x-px,k.y-y)/(k.r+r)));
+      if(on>.02)pins.set(i,{x:px,y,r,on:on*Math.min(1,f*2),q,col:tint(o,i-1)});
+    }
+    for(const k of[...pins.values()].reverse()){
+      const disc=(R,c,dy=0)=>{x.fillStyle=c;x.beginPath();x.arc(k.x,k.y+dy,R,0,7);x.fill()},n=k.q.pics.length,m=n>1?smooth(-.2,.2,T-(k.q.a+k.q.b)/2):0; // the second photo follows halfway through the stop
+      x.save();x.globalAlpha=k.on;disc(k.r+7*u,'rgba(0,0,0,.25)',5*u);disc(k.r+7*u,k.col);disc(k.r+3.5*u,'#fff');x.beginPath();x.arc(k.x,k.y,k.r,0,7);x.clip();
+      k.q.pics.forEach((im,j)=>{const A=j?m:1;if(A<=0||(!j&&m>=1))return;x.globalAlpha=k.on*A;x.drawImage(round(im),k.x-k.r,k.y-k.r,k.r*2,k.r*2)});x.restore();
+    }
+    return pins;
   }
   // Text over the map. Tall videos (9:16, 4:5) keep everything in Instagram's safe zone: the caption, name and
   // buttons cover the bottom quarter and the lower right, so the card, numbers and title sit at the top.

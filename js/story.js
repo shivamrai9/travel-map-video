@@ -223,7 +223,7 @@ function makeStory(data,opt){
     const s=mkStop(c);if(!prev)stops.push(s);else{addLegs(prev,s,way);stops.push(s)}prev=s;way=[];
   }
   if(manual)for(const p of pts){
-    const s={v:p.v,lat:p.lat,lng:p.lng,t0:p.t,t1:p.t,real:true,place:p.name,cc:p.cc,country:p.region||'',state:p.st,home:p.home,moment:p.moment,when:p.when};
+    const s={v:p.v,lat:p.lat,lng:p.lng,t0:p.t,t1:p.t,real:true,place:p.name,cc:p.cc,country:p.region||'',state:p.st,home:p.home,moment:p.moment,when:p.when,pics:p.pics?.length?p.pics:null};
     if(prev){totalKm+=ang(prev.v,s.v)*KM;push(prev,s,[{v:prev.v},{v:s.v}],p.via==='plane',p.via)}stops.push(s);prev=s;
   }
   if(!legs.length)return null;
@@ -240,8 +240,9 @@ function makeStory(data,opt){
   // ---- timing
   const INTRO=3.4,OUTRO=5.2;let T=0;
   for(const l of legs)l.w=1.25+.55*Math.log10(1+l.km/4)+(l.mode==='plane'?.7:0)+Math.min(.8,l.vs.length/400);
-  for(const s of stops)s.w=s.moment!=null?2.6:s.real?.8:.12; // main character moments stay on screen longer
-  const sum=()=>legs.reduce((a,l)=>a+l.w,0)+stops.reduce((a,s)=>a+s.w,0),room=n=>opt.length?Math.max(6,opt.length-INTRO-OUTRO):clamp(n,8,111);
+  for(const s of stops)s.w=(s.moment!=null?2.6:s.real?.8:.12)+(s.pics?.8*s.pics.length:0); // main character moments and photos stay on screen longer
+  const extra=Math.min(30,stops.reduce((a,s)=>a+(s.pics?.8*s.pics.length:0),0)); // photos may make a long film up to 30 seconds longer
+  const sum=()=>legs.reduce((a,l)=>a+l.w,0)+stops.reduce((a,s)=>a+s.w,0),room=n=>opt.length?Math.max(6,opt.length-INTRO-OUTRO):clamp(n,8,111+extra);
   // Dive to street level at each stop, when the length leaves time for it
   const legAdd=1.1,stopAdd=1,more=legs.length*legAdd+stops.filter(s=>s.real).length*stopAdd,dive=!!opt.dive&&room(sum()+more)/(sum()+more)>.72;
   if(dive){for(const l of legs)l.w+=legAdd;for(const s of stops)if(s.real)s.w+=stopAdd}

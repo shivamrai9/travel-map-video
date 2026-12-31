@@ -10,6 +10,7 @@
   let D={...fresh},wasPlaying=false,adding=null,armed=false,lastK=null; // adding: which gap has its add-a-stop box open
   try{D={...fresh,...JSON.parse(keep.get('trip')||'{}')}}catch{}
   for(const p of D.picks)p.k??=uid();
+  if(D.picks.length)Photos.tidy(new Set(D.picks.flatMap(p=>p.pics||[])));
   const dlg=$('builder'),body=$('bbody'),byCode=Object.fromEntries(STATES.map(s=>[s.code,s]));
   const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),save=()=>keep.set('trip',JSON.stringify(D));
   const land=cc=>{try{return regions?.of(cc)||cc}catch{return cc}},where=p=>p.region||(p.cc==='IN'?'India':land(p.cc));
@@ -26,6 +27,9 @@
   // Date order. A stop without a date stays with the dated stop it follows.
   function byDate(L){const G=[[]];for(const p of L)p.on?G.push([p]):G.at(-1).push(p);const first=G.shift();return[...first,...G.sort((a,b)=>from(a[0])-from(b[0])).flat()]}
   const when=(p,i,bad)=>`<div class="when${bad?' bad':''}"><select data-do="mon" aria-label="Month you were in ${esc(p.name)}"><option value="">Add a date</option>${[...MONTHS,`January ${D.year+1}`].map((t,m)=>`<option value="${m}"${p.on?.m===m?' selected':''}>${t}</option>`).join('')}</select>${p.on?`<select data-do="day" aria-label="Day you were in ${esc(p.name)}"><option value="0">Any day</option>${Array.from({length:daysIn(p.on.m)},(_,d)=>`<option${day(p)===d+1?' selected':''}>${d+1}</option>`).join('')}</select>`:''}${bad?'<span>Earlier than the stop before</span>':''}</div>`;
+
+  /* ----- photos: optional, up to two for each stop. p.pics holds their ids; the pictures are in photos.js ----- */
+  const shots=p=>{const n=p.pics?.length||0;return`<div class="shots">${(p.pics||[]).map((id,j)=>`<button type="button" class="shot" data-do="unpic" data-pic="${esc(id)}" aria-label="Remove photo ${j+1} of ${esc(p.name)}"><img alt=""><i aria-hidden="true">✕</i></button>`).join('')}${n<Photos.MAX?`<label class="btn addpic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>${n?'Add another':'Add photos'}<input class="vh" type="file" accept="image/*" multiple data-do="pics" aria-label="Add photos of ${esc(p.name)}"></label>`:''}</div>`};
 
   /* ----- search ----- */
   const flat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),LOCAL=[...STATES.flatMap(s=>s.places),...SPOTS,...ABROAD];
@@ -105,14 +109,15 @@ ${D.abroad?`<section style="--h:230"><h3>Outside India</h3><div class="chips">${
 <div class="line"><span class="grip" aria-hidden="true" title="Drag to move"><svg viewBox="0 0 10 16"><circle cx="2.5" cy="3" r="1.6"/><circle cx="7.5" cy="3" r="1.6"/><circle cx="2.5" cy="8" r="1.6"/><circle cx="7.5" cy="8" r="1.6"/><circle cx="2.5" cy="13" r="1.6"/><circle cx="7.5" cy="13" r="1.6"/></svg></span><span class="no">${i+1}</span><span class="nm"><b>${esc(p.name)}${visit[i]>1?` <span class="again">${nth(visit[i])} visit</span>`:''}</b><small>${esc(where(p))}</small></span>
 ${prev(i)&&!same(prev(i),p)?`<select data-do="via" aria-label="How you got to ${esc(p.name)}">${[['','Auto: '+how(prev(i),{...p,via:''})],['car','Car'],['train','Train'],['plane','Plane'],['boat','Boat'],['walk','Walk']].map(([v,t])=>`<option value="${v}"${(p.via||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}
 <button type="button" data-do="up" aria-label="Move ${esc(p.name)} earlier"${i?'':' disabled'}>↑</button><button type="button" data-do="down" aria-label="Move ${esc(p.name)} later"${i<L.length-1?'':' disabled'}>↓</button><button type="button" class="st" data-do="star" aria-pressed="${p.note!=null}" aria-label="Main character moment in ${esc(p.name)}">${p.note!=null?'★':'☆'}</button><button type="button" class="del" data-do="del" aria-label="Remove this visit to ${esc(p.name)}">✕</button></div>
-${when(p,i,late.has(p))}
+<div class="more">${when(p,i,late.has(p))}${shots(p)}</div>
 ${p.note!=null?`<div class="note"><label><b>What made it special?</b><input type="text" data-do="note" maxlength="40" value="${esc(p.note)}" placeholder="Write a few words, or leave it empty"></label><div class="chips">${NOTES.map(n=>`<button type="button" class="chip" data-do="preset" aria-pressed="${p.note===n}">${n}</button>`).join('')}</div></div>`:''}</li>`;
-      body.innerHTML=`<h2 id="bh" tabindex="-1">Your route, in order</h2><p class="soft">Been somewhere twice? Tap <b>Add a stop here</b> where it happened. Star the places that made your year. Dates are optional.</p>
+      body.innerHTML=`<h2 id="bh" tabindex="-1">Your route, in order</h2><p class="soft">Been somewhere twice? Tap <b>Add a stop here</b> where it happened. Star the places that made your year. Dates and photos are optional.</p>
 <ol class="trip">${D.home?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Start</small></li>`:''}${L.map((p,i)=>gap(i)+row(p,i)).join('')}${gap(L.length)}${D.home&&D.back?`<li class="end"><svg class="pin" aria-hidden="true"><use href="#pin"/></svg><b>${esc(D.home.name)}</b><small>Back home</small></li>`:''}</ol>
 ${late.size?'<button type="button" id="bdate" class="main">Put them in date order</button>':''}
 ${L.length>2&&nDated<2?`<button type="button" id="bsort"${armed?' class="warn"':''}>${armed?'Sort anyway? Repeat visits will be removed':'Put them in the shortest order'}</button>`:''}
 <label class="ttl"><b>Film title</b><input type="text" id="btitle" maxlength="60" value="${esc(D.title)}" placeholder="My ${D.year}"></label>`;
       lastK=null;
+      for(const b of body.querySelectorAll('[data-pic]'))Photos.get(b.dataset.pic).then(q=>{if(q)b.firstChild.src=q.url;else b.classList.add('lost')});
       const redraw=()=>{const y=body.scrollTop;show(false);body.scrollTop=y};
       const at=e=>{const li=e.target.closest('li[data-n]');return li?[+li.dataset.n,L[+li.dataset.n],e.target.closest('[data-do]')?.dataset.do]:[]};
       const again=(n,d)=>{redraw();const q=k=>body.querySelector(`li[data-n="${n}"] [data-do="${k}"]`);const b=q(d);(b&&!b.disabled?b:q('star'))?.focus({preventScroll:true})};
@@ -129,7 +134,8 @@ ${L.length>2&&nDated<2?`<button type="button" id="bsort"${armed?' class="warn"':
         if(d==='star'){if(p.note!=null)delete p.note;else p.note='';again(i,'star')}
         else if(d==='preset'){const t=e.target.closest('button').textContent;p.note=p.note===t?'':t;again(i,'note')}
         else if(d==='up'||d==='down'){const j=i+(d==='up'?-1:1);[L[i],L[j]]=[L[j],L[i]];D.picks=[...L,...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;again(j,d)}
-        else if(d==='del'){D.picks=D.picks.filter(x=>x!==p);adding=null;armed=false;redraw();(body.querySelector(`li[data-n="${Math.min(i,L.length-2)}"] [data-do="del"]`)||body.querySelector('[data-at]'))?.focus({preventScroll:true})}};
+        else if(d==='unpic'){const id=e.target.closest('[data-pic]').dataset.pic;p.pics=p.pics.filter(x=>x!==id);if(!p.pics.length)delete p.pics;Photos.drop(id);again(i,'pics');say2('Photo removed')}
+        else if(d==='del'){for(const id of p.pics||[])Photos.drop(id);D.picks=D.picks.filter(x=>x!==p);adding=null;armed=false;redraw();(body.querySelector(`li[data-n="${Math.min(i,L.length-2)}"] [data-do="del"]`)||body.querySelector('[data-at]'))?.focus({preventScroll:true})}};
       // Drag a stop by its handle to move it, with a mouse or a finger (the browser's own drag and drop does
       // nothing on phones). Only the handle starts a drag, so the list still scrolls. The ↑ ↓ buttons stay for keyboards.
       list.onpointerdown=e=>{
@@ -161,7 +167,15 @@ ${L.length>2&&nDated<2?`<button type="button" id="bsort"${armed?' class="warn"':
       list.oninput=e=>{const[,p,d]=at(e);if(d==='note'){p.note=e.target.value;for(const c of e.target.closest('.note').querySelectorAll('.chip'))c.setAttribute('aria-pressed',c.textContent===p.note);save()}};
       list.onchange=e=>{const[,p,d]=at(e);if(d==='via'){p.via=e.target.value;save()}
         else if(d==='mon'){const i=at(e)[0],v=e.target.value;if(v==='')delete p.on;else p.on={m:+v,d:Math.min(p.on?.d||0,daysIn(+v))};D.sorted=true;again(i,'mon')}
+        else if(d==='pics')addPics(p,e.target);
         else if(d==='day'){const i=at(e)[0];p.on.d=+e.target.value;D.sorted=true;again(i,'day')}};
+      const addPics=async(p,inp)=>{
+        const files=[...inp.files],room=Photos.MAX-(p.pics?.length||0);inp.disabled=true;say2(files.length>1?'Adding your photos…':'Adding your photo…');let bad=0,kept=true;
+        for(const f of files.slice(0,room))try{const r=await Photos.add(f);(p.pics??=[]).push(r.id);kept&&=r.kept}catch{bad++}
+        save();if(!dlg.open||D.step!==3)return;const y=body.scrollTop;show(false);body.scrollTop=y;
+        const li=[...body.querySelectorAll('li[data-n]')].find(l=>active()[+l.dataset.n]===p);(li?.querySelector('[data-do="pics"]')||li?.querySelector('[data-do="unpic"]'))?.focus({preventScroll:true});
+        say2(bad?'A photo could not be opened. Try a JPG or PNG (iPhone HEIC photos open in Safari).':files.length>room?`Each stop can have ${Photos.MAX} photos, so the first ${room===1?'one was':room+' were'} added.`:kept?'Added. Your photos stay on this device.':'Added, but this browser cannot keep photos after you close the page.');
+      };
       if($('bdate'))$('bdate').onclick=()=>{D.picks=[...byDate(L),...D.picks.filter(x=>!L.includes(x))];D.sorted=true;adding=null;redraw();$('bh').focus({preventScroll:true});say2('Your stops are now in date order')};
       if($('bsort'))$('bsort').onclick=()=>{if(repeats(L)&&!armed){armed=true;redraw();$('bsort').focus();return}armed=false;adding=null;order();redraw();$('bsort').focus()};
       $('btitle').oninput=e=>{D.title=e.target.value;save()};paint();
@@ -184,8 +198,8 @@ ${L.length>2&&nDated<2?`<button type="button" id="bsort"${armed?' class="warn"':
   function foot(){
     const bad=problem(),L=active(),last=D.step===3,none=D.states.filter(c=>!L.some(p=>p.st===c));
     $('bnext').disabled=!!bad;$('bprev').hidden=!last;$('bprev').disabled=!!bad;$('bback').hidden=!D.step;$('bnext').textContent=last?'Create my video':'Next';
-    const n=D.states.length,u=places(L),r=repeats(L),k=L.filter(p=>p.note!=null).length,s=(c,w)=>`${c} ${w}${c===1?'':'s'}`;
-    $('bhint').textContent=bad||[`${n} ${n===1?'state':'states'}${D.abroad?' and abroad':''}`,`${s(u,'place')}${none.length?`. Nothing picked yet in ${none.slice(0,4).join(', ')}${none.length>4?' and more':''}`:''}`,D.home?`Starting from ${D.home.name}`:'',[s(L.length,'stop'),r?s(r,'repeat visit'):'',k?`${s(k,'moment')} starred`:''].filter(Boolean).join(', ')][D.step];
+    const n=D.states.length,u=places(L),r=repeats(L),k=L.filter(p=>p.note!=null).length,ph=L.reduce((a,p)=>a+(p.pics?.length||0),0),s=(c,w)=>`${c} ${w}${c===1?'':'s'}`;
+    $('bhint').textContent=bad||[`${n} ${n===1?'state':'states'}${D.abroad?' and abroad':''}`,`${s(u,'place')}${none.length?`. Nothing picked yet in ${none.slice(0,4).join(', ')}${none.length>4?' and more':''}`:''}`,D.home?`Starting from ${D.home.name}`:'',[s(L.length,'stop'),r?s(r,'repeat visit'):'',k?`${s(k,'moment')} starred`:'',ph?s(ph,'photo'):''].filter(Boolean).join(', ')][D.step];
     save();
   }
   const say2=t=>{$('bhint').textContent=t};
@@ -205,23 +219,24 @@ ${L.length>2&&nDated<2?`<button type="button" id="bsort"${armed?' class="warn"':
   const same=(a,b)=>a&&b&&Math.hypot(a.lat-b.lat,a.lng-b.lng)<.0005;
   function route(){
     const R=[];
-    const push=p=>{const q=R.at(-1);if(same(q,p)){if(p.note!=null)q.note=p.note;q.on??=p.on;if(q.region==='State'&&q.home)Object.assign(q,{name:p.name,region:p.region});return}R.push({...p})};
+    const push=p=>{const q=R.at(-1);if(same(q,p)){if(p.note!=null)q.note=p.note;q.on??=p.on;if(p.pics)q.pics=[...(q.pics||[]),...p.pics].slice(0,Photos.MAX);if(q.region==='State'&&q.home)Object.assign(q,{name:p.name,region:p.region});return}R.push({...p})};
     if(D.home)push({...D.home,home:true,via:''});active().forEach(push);if(D.home&&D.back&&R.length>1)push({...D.home,home:true,via:''});
     return R;
   }
-  function data(){
+  // pics: the loaded pictures by id
+  function data(pics){
     const R=route(),V=R.filter(p=>!p.home),all=V.length>0&&V.every(p=>p.on),month=(t,y=true)=>new Date(t).toLocaleDateString('en-GB',y?{month:'long',year:'numeric'}:{month:'long'});
     // The title card shows the months, and the last card the days, only when every place has a date
     let label=String(D.year),days=0;
     if(all){const a=Math.min(...V.map(from)),b=Math.max(...V.map(until)),x=month(a),y=month(b);label=x===y?x:`${month(a,new Date(a).getFullYear()!==new Date(b).getFullYear())} to ${y}`;
       if(V.every(day)){const n=Math.round((b-a)/864e5)+1;if(n<=60)days=n}} // longer than that is several trips, not one
     const on=p=>p.on?new Date(from(p)).toLocaleDateString('en-GB',day(p)?{day:'numeric',month:'short',year:'numeric'}:{month:'long',year:'numeric'}):'';
-    return{manual:true,timed:false,label,days,acts:[],kinds:new Set(['your places']),pts:R.map((p,i)=>({t:i*36e5,lat:p.lat,lng:p.lng,v:vec(p.lat,p.lng),name:p.name,cc:p.cc,st:p.st,region:(p.home&&p.region==='State')||where(p)===p.name?(p.cc==='IN'?'India':''):where(p),home:!!p.home,moment:p.note,when:on(p),via:i?how(R[i-1],p):''}))};
+    return{manual:true,timed:false,label,days,acts:[],kinds:new Set(['your places']),pts:R.map((p,i)=>({t:i*36e5,lat:p.lat,lng:p.lng,v:vec(p.lat,p.lng),name:p.name,cc:p.cc,st:p.st,region:(p.home&&p.region==='State')||where(p)===p.name?(p.cc==='IN'?'India':''):where(p),home:!!p.home,moment:p.note,when:on(p),pics:(p.pics||[]).map(id=>pics.get(id)).filter(Boolean),via:i?how(R[i-1],p):''}))};
   }
   async function finish(make){
     $('bnext').disabled=$('bprev').disabled=true;$('bhint').textContent='Getting the map ready…';
     const ok=await booted;if(!ok){$('bhint').textContent='The map could not load. Refresh the page and try again; your trip is saved.';return}
-    wasPlaying=false;$('title').value=title();const d=data();useData(d);$('sample').hidden=true;$('trip').textContent='Edit my trip';dlg.close();
+    wasPlaying=false;$('title').value=title();const pics=new Map;await Promise.all(active().flatMap(p=>p.pics||[]).map(async id=>{const q=await Photos.get(id);if(q)pics.set(id,q.c)}));const d=data(pics);useData(d);$('sample').hidden=true;$('trip').textContent='Edit my trip';dlg.close();
     const n=places(active());say(`Your trip is ready: ${n} ${n===1?'place':'places'}${D.home?`, starting from ${D.home.name}`:''}.`);
     if(make)record();else{await Loader.open('Reading your choices');try{await Loader.prepare(d,`${n} ${n===1?'place':'places'}`)}finally{Loader.close()}play(true);view.scrollIntoView({block:'nearest',behavior:'smooth'})}
   }
